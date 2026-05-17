@@ -1,0 +1,3206 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SITE TWIN — Construction PM2.5</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ─── TOKENS ─────────────────────────────────────────────── */
+:root {
+  --ink:    #080c10;
+  --ink2:   #0e1318;
+  --ink3:   #141a22;
+  --edge:   #1c2530;
+  --edge2:  #26323f;
+  --fog:    #3a4a5a;
+  --dim:    #5a6e80;
+  --text:   #c8d8e8;
+  --bright: #e8f2fa;
+  --amber:  #f5a623;
+  --amber2: #ffbe4d;
+  --cyan:   #00d4c8;
+  --water:  #38b6e8;
+  --good:   #22c55e;
+  --warn:   #eab308;
+  --orange: #f97316;
+  --danger: #ef4444;
+  --crit:   #dc2626;
+  --wind-c: #818cf8;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; }
+body {
+  font-family: 'Noto Sans Thai', sans-serif;
+  background: var(--ink);
+  color: var(--text);
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  grid-template-columns: 280px 1fr 300px;
+  height: 100vh;
+}
+
+/* ─── TOPBAR ─────────────────────────────────────────────── */
+header {
+  grid-column: 1/-1;
+  background: var(--ink2);
+  border-bottom: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  gap: 1.25rem;
+  position: relative;
+  z-index: 50;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-shrink: 0;
+}
+.logo-mark {
+  width: 28px; height: 28px;
+  background: var(--amber);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: .65rem; font-weight: 700;
+  color: #000;
+}
+.logo-text {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.1rem; font-weight: 700;
+  color: var(--bright);
+  letter-spacing: .06em;
+}
+.logo-text span { color: var(--amber); }
+.hdr-sep { width:1px; height:22px; background:var(--edge2); flex-shrink:0; }
+.hdr-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .62rem; color: var(--dim);
+  line-height: 1.5;
+}
+.hdr-meta b { color: var(--text); }
+.spacer { flex: 1; }
+.hdr-pill {
+  display: flex; align-items: center; gap: .4rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .62rem;
+  padding: .22rem .65rem;
+  border-radius: 100px;
+  border: 1px solid var(--edge2);
+  color: var(--dim);
+}
+.hdr-pill.live { border-color: rgba(0,212,200,.25); color: var(--cyan); }
+.live-ring {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 0 0 rgba(0,212,200,.5);
+  animation: ring 1.6s ease-in-out infinite;
+}
+@keyframes ring {
+  0%  { box-shadow: 0 0 0 0 rgba(0,212,200,.5); }
+  70% { box-shadow: 0 0 0 5px rgba(0,212,200,0); }
+  100%{ box-shadow: 0 0 0 0 rgba(0,212,200,0); }
+}
+#clk { font-family:'Share Tech Mono',monospace; font-size:.75rem; color:var(--text); min-width:68px; }
+
+/* notif bell */
+.bell-btn {
+  position: relative;
+  background: transparent;
+  border: 1px solid var(--edge2);
+  color: var(--dim);
+  font-size: .9rem;
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: .2s;
+}
+.bell-btn:hover { border-color: var(--amber); color: var(--amber); }
+.bell-badge {
+  position: absolute; top:-5px; right:-5px;
+  background: var(--danger);
+  color: #fff; font-size: .48rem; font-weight: 700;
+  min-width: 16px; height: 16px;
+  border-radius: 8px; padding: 0 3px;
+  border: 2px solid var(--ink);
+  display: none; align-items: center; justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+}
+.bell-badge.show { display: flex; }
+
+/* ─── SIDEBAR SHARED ─────────────────────────────────────── */
+.sidebar {
+  background: var(--ink2);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: .9rem;
+}
+.sidebar.left  { border-right: 1px solid var(--edge); }
+.sidebar.right { border-left:  1px solid var(--edge); }
+.s-head {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .58rem; color: var(--dim);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  padding-bottom: .4rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+/* ─── SENSOR CARDS ────────────────────────────────────────── */
+.sensor-card {
+  background: var(--ink3);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: .65rem .8rem;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+  overflow: hidden;
+}
+.sensor-card::after {
+  content: '';
+  position: absolute; left:0; top:0; bottom:0;
+  width: 3px;
+  background: var(--sc, var(--fog));
+  border-radius: 3px 0 0 3px;
+}
+.sensor-card:hover { border-color: var(--edge2); background: #141c26; }
+.sensor-card.sel   { border-color: rgba(245,166,35,.3); background: #141c26; }
+.sc-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:.25rem; }
+.sc-id  { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--dim); }
+.sc-loc { font-size:.78rem; font-weight:500; color:var(--text); }
+.sc-bottom { display:flex; justify-content:space-between; align-items:baseline; }
+.sc-val { font-family:'Share Tech Mono',monospace; font-size:1.3rem; font-weight:700; color:var(--sc); }
+.sc-unit{ font-size:.55rem; color:var(--dim); margin-left:.15rem; }
+.sc-lv  { font-size:.65rem; color:var(--sc); font-weight:500; }
+
+/* ─── AUTO BAR ───────────────────────────────────────────── */
+.auto-row {
+  background: var(--ink3);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: .55rem .75rem;
+  display: flex; align-items: center; gap: .6rem;
+}
+.auto-lbl { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--dim); flex:1; }
+/* toggle */
+.tog { position:relative; width:38px; height:20px; flex-shrink:0; cursor:pointer; }
+.tog input { opacity:0; width:0; height:0; }
+.tog-track {
+  position:absolute; inset:0;
+  background:var(--edge2); border-radius:10px; transition:.3s;
+}
+.tog input:checked ~ .tog-track { background:rgba(0,212,200,.25); }
+.tog-thumb {
+  position:absolute; top:3px; left:3px;
+  width:14px; height:14px; border-radius:50%;
+  background:var(--fog); transition:.3s;
+}
+.tog input:checked ~ .tog-thumb { left:21px; background:var(--cyan); }
+
+/* threshold */
+.thr-row { display:flex; align-items:center; gap:.6rem; margin-bottom:.35rem; }
+.thr-lbl { font-family:'Share Tech Mono',monospace; font-size:.58rem; color:var(--dim); flex:1; }
+.thr-val { font-family:'Share Tech Mono',monospace; font-size:.72rem; font-weight:700; color:var(--amber); }
+input[type=range] {
+  -webkit-appearance:none; width:100%; height:3px; border-radius:2px; outline:none;
+  background: linear-gradient(90deg, var(--good), var(--warn), var(--orange), var(--danger));
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:13px; height:13px; border-radius:50%;
+  background:var(--bright); border:2px solid var(--amber); cursor:pointer;
+}
+
+/* ─── SPRINKLER LIST ─────────────────────────────────────── */
+.sp-grid { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+.sp-item {
+  background: var(--ink3);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: .5rem .6rem;
+  display: flex; flex-direction:column; gap:.3rem;
+}
+.sp-top { display:flex; align-items:center; justify-content:space-between; }
+.sp-name{ font-size:.68rem; color:var(--text); line-height:1.2; }
+.sp-id  { font-family:'Share Tech Mono',monospace; font-size:.55rem; color:var(--dim); }
+.sp-status{
+  font-family:'Share Tech Mono',monospace; font-size:.58rem;
+  padding:.1rem .35rem; border-radius:3px; font-weight:700;
+  transition:.3s;
+}
+.sp-status.on  { background:rgba(56,182,232,.12); color:var(--water); border:1px solid rgba(56,182,232,.25); }
+.sp-status.off { background:rgba(58,74,90,.1); color:var(--fog); border:1px solid var(--edge); }
+.sp-btn {
+  width:100%; font-family:'Share Tech Mono',monospace; font-size:.58rem;
+  padding:.22rem; border-radius:5px; cursor:pointer; transition:.2s;
+  border:1px solid var(--edge2); background:transparent; color:var(--dim);
+}
+.sp-btn:hover, .sp-btn.on { background:rgba(56,182,232,.1); border-color:rgba(56,182,232,.4); color:var(--water); }
+.sp-bulk { display:flex; gap:.35rem; }
+.btn-sm {
+  flex:1; font-family:'Share Tech Mono',monospace; font-size:.6rem;
+  padding:.28rem; border-radius:6px; cursor:pointer; transition:.2s;
+}
+.btn-sm.on-all { border:1px solid rgba(56,182,232,.3); background:rgba(56,182,232,.08); color:var(--water); }
+.btn-sm.off-all{ border:1px solid var(--edge2); background:transparent; color:var(--dim); }
+.btn-sm:hover  { opacity:.85; }
+
+/* ─── RIGHT PANEL ─────────────────────────────────────────── */
+.gauge-box {
+  background: var(--ink3);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: .85rem;
+}
+.gb-lbl { font-family:'Share Tech Mono',monospace; font-size:.57rem; color:var(--dim); letter-spacing:.1em; margin-bottom:.55rem; }
+.gb-val-row { display:flex; align-items:baseline; gap:.35rem; margin-bottom:.45rem; }
+.gb-val { font-family:'Rajdhani',monospace; font-size:3rem; font-weight:700; line-height:1; transition:color .5s; }
+.gb-unit{ font-family:'Share Tech Mono',monospace; font-size:.65rem; color:var(--dim); }
+.gb-bar { height:4px; background:var(--edge2); border-radius:2px; margin-bottom:.4rem; overflow:hidden; }
+.gb-fill{ height:100%; border-radius:2px; transition:width .8s, background .5s; }
+.gb-status { font-size:.75rem; font-weight:600; transition:color .5s; }
+
+/* AQI stack */
+.aqi-item {
+  display:flex; align-items:center; gap:.55rem;
+  padding:.38rem .55rem; border-radius:6px;
+  border:1px solid transparent; transition:.3s;
+  margin-bottom:.3rem;
+}
+.aqi-item.lit { background:rgba(255,255,255,.03); border-color:var(--ai-c); }
+.aqi-pip { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+.aqi-name{ font-size:.75rem; flex:1; }
+.aqi-rng { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--dim); }
+
+/* wind */
+.wind-box {
+  background: var(--ink3);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: .85rem;
+  display: flex; gap: .85rem; align-items: center;
+}
+.compass-wrap { flex-shrink:0; }
+.wind-info { flex:1; }
+.wind-dir { font-family:'Rajdhani',sans-serif; font-size:2rem; font-weight:700; color:var(--wind-c); line-height:1; }
+.wind-spd { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:var(--dim); margin-top:.25rem; }
+.wind-spd b { color:var(--text); }
+.wind-gust { font-size:.65rem; color:var(--dim); margin-top:.15rem; }
+
+/* forecast */
+.fc-desc { font-size:.7rem; color:var(--dim); line-height:1.5; margin-bottom:.55rem; }
+.fc-zones{ display:flex; gap:.35rem; }
+.fc-zone {
+  flex:1; padding:.4rem .3rem; border-radius:6px; text-align:center;
+  border:1px solid var(--edge); background:var(--ink3);
+}
+.fz-id  { font-family:'Share Tech Mono',monospace; font-size:.55rem; color:var(--dim); }
+.fz-risk{ font-size:.7rem; font-weight:600; margin-top:.2rem; }
+
+/* mini chart */
+.mchart-wrap {
+  background:var(--ink3); border:1px solid var(--edge);
+  border-radius:8px; padding:.7rem .8rem;
+}
+.mc-lbl { font-family:'Share Tech Mono',monospace; font-size:.57rem; color:var(--dim); margin-bottom:.5rem; }
+
+/* ─── CANVAS ─────────────────────────────────────────────── */
+.map-wrap {
+  position:relative; overflow:hidden;
+  background: var(--ink);
+  background-image:
+    linear-gradient(rgba(0,212,200,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,200,.04) 1px, transparent 1px),
+    linear-gradient(rgba(0,212,200,.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,200,.015) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 8px 8px, 8px 8px;
+}
+.map-wrap canvas { position:absolute; top:0; left:0; }
+
+.toolbar {
+  position:absolute; bottom:1rem; left:50%; transform:translateX(-50%);
+  background:rgba(14,19,24,.95); border:1px solid var(--edge2);
+  border-radius:10px; padding:.4rem .7rem;
+  display:flex; align-items:center; gap:.4rem;
+  backdrop-filter:blur(10px); z-index:10;
+}
+.t-btn {
+  font-family:'Share Tech Mono',monospace; font-size:.6rem;
+  padding:.28rem .62rem; border-radius:5px;
+  border:1px solid var(--edge2); background:transparent;
+  color:var(--dim); cursor:pointer; transition:.15s;
+}
+.t-btn:hover, .t-btn.on { background:rgba(245,166,35,.1); border-color:rgba(245,166,35,.4); color:var(--amber); }
+.t-div { width:1px; height:14px; background:var(--edge2); }
+
+.map-legend {
+  position:absolute; top:.8rem; left:.8rem;
+  background:rgba(8,12,16,.9); border:1px solid var(--edge);
+  border-radius:7px; padding:.55rem .75rem;
+  font-family:'Share Tech Mono',monospace; font-size:.56rem;
+  color:var(--dim); backdrop-filter:blur(6px);
+  line-height: 1;
+}
+.leg-r { display:flex; align-items:center; gap:.45rem; margin-top:.32rem; }
+.leg-d { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+/* ─── TOASTS ─────────────────────────────────────────────── */
+#toasts {
+  position:fixed; top:62px; right:16px; z-index:999;
+  display:flex; flex-direction:column; gap:.45rem;
+  pointer-events:none;
+}
+.toast {
+  pointer-events:all;
+  min-width:290px; max-width:350px;
+  background:rgba(14,19,24,.97);
+  border:1px solid var(--edge2);
+  border-radius:10px;
+  padding:.7rem .9rem;
+  display:flex; gap:.6rem; align-items:flex-start;
+  position:relative; overflow:hidden;
+  backdrop-filter:blur(14px);
+  box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  animation: tin .38s cubic-bezier(.22,1,.36,1) both;
+}
+.toast.tout { animation: tout .28s ease forwards; }
+.toast::before {
+  content:''; position:absolute; left:0; top:0; bottom:0;
+  width:3px; background:var(--tc, var(--dim));
+}
+@keyframes tin  { from{opacity:0;transform:translateX(110%)} to{opacity:1;transform:none} }
+@keyframes tout { from{opacity:1;transform:none} to{opacity:0;transform:translateX(110%)} }
+.t-ico  { font-size:1.05rem; flex-shrink:0; padding-top:1px; }
+.t-body { flex:1; }
+.t-title{ font-family:'Rajdhani',sans-serif; font-size:.8rem; font-weight:700; color:var(--tc,var(--text)); line-height:1.2; }
+.t-msg  { font-size:.67rem; color:var(--dim); line-height:1.45; margin-top:1px; }
+.t-time { font-family:'Share Tech Mono',monospace; font-size:.52rem; color:var(--fog); margin-top:3px; }
+.t-close{ background:transparent; border:none; color:var(--fog); cursor:pointer; font-size:.8rem; flex-shrink:0; line-height:1; padding:0 2px; transition:.15s; }
+.t-close:hover { color:var(--text); }
+.t-bar  {
+  position:absolute; bottom:0; left:0; height:2px;
+  background:var(--tc, var(--dim)); opacity:.35;
+  animation: tbar var(--td,5s) linear forwards;
+}
+@keyframes tbar { from{width:100%} to{width:0%} }
+
+/* ─── NOTIFICATION DRAWER ────────────────────────────────── */
+#drawer {
+  position:fixed; top:52px; right:0; z-index:300;
+  width:340px; height:calc(100vh - 52px);
+  background:var(--ink2); border-left:1px solid var(--edge);
+  display:flex; flex-direction:column;
+  transform:translateX(100%);
+  transition:transform .32s cubic-bezier(.22,1,.36,1);
+  box-shadow:-12px 0 48px rgba(0,0,0,.5);
+}
+#drawer.open { transform:none; }
+.dr-head {
+  padding:.85rem 1rem;
+  border-bottom:1px solid var(--edge);
+  display:flex; align-items:center; gap:.6rem;
+}
+.dr-title { font-family:'Rajdhani',sans-serif; font-size:.95rem; font-weight:700; color:var(--bright); flex:1; }
+.dr-count { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--dim); }
+.dr-clear {
+  font-family:'Share Tech Mono',monospace; font-size:.58rem;
+  padding:.2rem .5rem; border-radius:4px;
+  border:1px solid var(--edge2); background:transparent;
+  color:var(--dim); cursor:pointer; transition:.15s;
+}
+.dr-clear:hover { border-color:var(--danger); color:var(--danger); }
+.dr-x {
+  background:transparent; border:none; color:var(--dim);
+  font-size:1rem; cursor:pointer; line-height:1;
+}
+.dr-filters {
+  display:flex; gap:.3rem; padding:.5rem .8rem;
+  border-bottom:1px solid var(--edge);
+  flex-wrap:wrap;
+}
+.dr-f {
+  font-family:'Share Tech Mono',monospace; font-size:.56rem;
+  padding:.18rem .45rem; border-radius:4px;
+  border:1px solid var(--edge); background:transparent;
+  color:var(--dim); cursor:pointer; transition:.15s;
+}
+.dr-f.on { background:rgba(245,166,35,.1); border-color:rgba(245,166,35,.4); color:var(--amber); }
+.dr-list { flex:1; overflow-y:auto; padding:.7rem .8rem; display:flex; flex-direction:column; gap:.4rem; }
+.dr-empty { text-align:center; color:var(--fog); font-size:.7rem; margin-top:2.5rem; font-family:'Share Tech Mono',monospace; }
+.nr-item {
+  background:var(--ink3); border:1px solid var(--edge);
+  border-radius:7px; padding:.6rem .7rem;
+  display:flex; gap:.55rem;
+  position:relative; overflow:hidden;
+}
+.nr-item::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--ni-c,var(--fog)); }
+.nr-ico  { font-size:.85rem; flex-shrink:0; }
+.nr-body { flex:1; }
+.nr-title{ font-family:'Rajdhani',sans-serif; font-size:.78rem; font-weight:700; color:var(--ni-c,var(--text)); }
+.nr-msg  { font-size:.65rem; color:var(--dim); line-height:1.4; }
+.nr-time { font-family:'Share Tech Mono',monospace; font-size:.52rem; color:var(--fog); margin-top:2px; }
+
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--edge2); border-radius:2px; }
+
+/* ─── STAGGER REVEAL ─────────────────────────────────────── */
+.sidebar > * { animation:fadeUp .4s ease both; }
+.sidebar > *:nth-child(1){animation-delay:.05s}
+.sidebar > *:nth-child(2){animation-delay:.1s}
+.sidebar > *:nth-child(3){animation-delay:.15s}
+.sidebar > *:nth-child(4){animation-delay:.2s}
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+
+/* ─── REPORT MODAL ──────────────────────────────────── */
+#reportModal {
+  position:fixed; inset:0; z-index:500;
+  background:rgba(4,8,12,.85); backdrop-filter:blur(8px);
+  display:none; align-items:center; justify-content:center;
+  animation:fadeIn .25s ease;
+}
+#reportModal.open { display:flex; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+.rm-box {
+  background:var(--ink2); border:1px solid var(--edge2);
+  border-radius:14px; width:min(820px,96vw); max-height:88vh;
+  display:flex; flex-direction:column;
+  box-shadow:0 32px 80px rgba(0,0,0,.7);
+  animation:slideUp .3s cubic-bezier(.22,1,.36,1);
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none} }
+
+.rm-head {
+  padding:1rem 1.25rem; border-bottom:1px solid var(--edge);
+  display:flex; align-items:center; gap:.75rem;
+}
+.rm-title { font-family:'Rajdhani',sans-serif; font-size:1.1rem; font-weight:700; color:var(--bright); flex:1; }
+.rm-sub   { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--dim); }
+.rm-x     { background:transparent; border:none; color:var(--dim); font-size:1.1rem; cursor:pointer; transition:.15s; }
+.rm-x:hover { color:var(--text); }
+
+.rm-tabs  { display:flex; gap:0; border-bottom:1px solid var(--edge); }
+.rm-tab   {
+  font-family:'Share Tech Mono',monospace; font-size:.65rem;
+  padding:.6rem 1rem; border:none; background:transparent;
+  color:var(--dim); cursor:pointer; border-bottom:2px solid transparent;
+  transition:.2s;
+}
+.rm-tab.on { color:var(--amber); border-bottom-color:var(--amber); }
+
+.rm-body  { flex:1; overflow-y:auto; padding:1rem 1.25rem; }
+
+/* summary cards */
+.rm-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:.65rem; margin-bottom:1rem; }
+.rm-card  {
+  background:var(--ink3); border:1px solid var(--edge);
+  border-radius:8px; padding:.75rem .85rem;
+}
+.rmc-lbl  { font-family:'Share Tech Mono',monospace; font-size:.55rem; color:var(--dim); margin-bottom:.35rem; }
+.rmc-val  { font-family:'Rajdhani',sans-serif; font-size:1.8rem; font-weight:700; line-height:1; }
+.rmc-sub  { font-size:.62rem; color:var(--dim); margin-top:.15rem; }
+
+/* history table */
+.rm-table { width:100%; border-collapse:collapse; font-size:.68rem; }
+.rm-table th {
+  font-family:'Share Tech Mono',monospace; font-size:.56rem; color:var(--dim);
+  text-align:left; padding:.45rem .6rem;
+  border-bottom:1px solid var(--edge); letter-spacing:.08em;
+}
+.rm-table td {
+  padding:.4rem .6rem; border-bottom:1px solid rgba(28,37,48,.7);
+  color:var(--text); font-family:'Share Tech Mono',monospace; font-size:.62rem;
+}
+.rm-table tr:hover td { background:rgba(255,255,255,.02); }
+.rm-table .pm-chip {
+  display:inline-block; padding:.1rem .4rem; border-radius:3px;
+  font-weight:700; font-size:.6rem;
+}
+
+/* spray log */
+.spray-row {
+  display:flex; align-items:flex-start; gap:.65rem;
+  padding:.5rem .6rem; border-bottom:1px solid rgba(28,37,48,.5);
+  font-size:.67rem;
+}
+.spray-row:last-child { border:none; }
+.spray-time { font-family:'Share Tech Mono',monospace; color:var(--dim); white-space:nowrap; min-width:70px; }
+.spray-mode {
+  font-family:'Share Tech Mono',monospace; font-size:.6rem;
+  padding:.1rem .4rem; border-radius:3px; font-weight:700; white-space:nowrap;
+}
+.spray-mode.ALL   { background:rgba(239,68,68,.15); color:#ef4444; }
+.spray-mode.MULTI { background:rgba(249,115,22,.15); color:#f97316; }
+.spray-mode.LOCAL { background:rgba(56,182,232,.12); color:#38b6e8; }
+.spray-mode.OFF   { background:rgba(90,110,128,.1);  color:var(--fog); }
+.spray-detail { color:var(--dim); flex:1; }
+
+/* chart in report */
+.rm-chart-wrap { background:var(--ink3); border:1px solid var(--edge); border-radius:8px; padding:.85rem; margin-bottom:1rem; }
+.rm-chart-lbl  { font-family:'Share Tech Mono',monospace; font-size:.58rem; color:var(--dim); margin-bottom:.65rem; }
+
+/* export bar */
+.rm-export { display:flex; gap:.5rem; padding:.85rem 1.25rem; border-top:1px solid var(--edge); }
+.exp-btn {
+  font-family:'Share Tech Mono',monospace; font-size:.62rem;
+  padding:.35rem .85rem; border-radius:6px; cursor:pointer; transition:.2s;
+}
+.exp-btn.csv  { border:1px solid rgba(0,212,200,.3); background:rgba(0,212,200,.08); color:var(--cyan); }
+.exp-btn.json { border:1px solid rgba(129,140,248,.3); background:rgba(129,140,248,.08); color:var(--wind-c); }
+.exp-btn.print{ border:1px solid rgba(245,166,35,.3); background:rgba(245,166,35,.08); color:var(--amber); }
+.exp-btn:hover { opacity:.8; }
+.rm-rec { font-family:'Share Tech Mono',monospace; font-size:.58rem; color:var(--dim); margin-left:auto; align-self:center; }
+
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">ST</div>
+    <div class="logo-text">SITE<span>TWIN</span></div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-meta">โครงการ <b>TOWER-A</b> &nbsp;·&nbsp; เซนเซอร์ <b>4 มุม</b> &nbsp;·&nbsp; หัวพ่น <b>12 หัว</b></div>
+  <div class="spacer"></div>
+  <div class="hdr-pill live"><div class="live-ring"></div>LIVE</div>
+  <div class="hdr-sep"></div>
+  <button class="bell-btn" id="bellBtn" onclick="toggleDrawer()" title="การแจ้งเตือน">
+    🔔
+    <span class="bell-badge" id="bellBadge">0</span>
+  </button>
+  <div class="hdr-sep"></div>
+  <button class="bell-btn" onclick="openReport()" title="รายงาน" style="width:auto;padding:0 .7rem;gap:.35rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;">
+    📊 รายงาน
+  </button>
+  <div class="hdr-sep"></div>
+  <div id="clk">--:--:--</div>
+</header>
+
+<!-- TOASTS -->
+<div id="toasts"></div>
+
+<!-- NOTIFICATION DRAWER -->
+<div id="drawer">
+  <div class="dr-head">
+    <span class="dr-title">🔔 การแจ้งเตือน</span>
+    <span class="dr-count" id="drCount">0 รายการ</span>
+    <button class="dr-clear" onclick="clearLog()">ล้างทั้งหมด</button>
+    <button class="dr-x" onclick="toggleDrawer()">✕</button>
+  </div>
+  <div class="dr-filters">
+    <button class="dr-f on" onclick="setFilter('all',this)">ทั้งหมด</button>
+    <button class="dr-f" onclick="setFilter('danger',this)">🚨 อันตราย</button>
+    <button class="dr-f" onclick="setFilter('water',this)">💧 พ่นน้ำ</button>
+    <button class="dr-f" onclick="setFilter('wind',this)">🌬️ ลม</button>
+    <button class="dr-f" onclick="setFilter('auto',this)">🤖 Auto</button>
+  </div>
+  <div class="dr-list" id="drList"><div class="dr-empty">ยังไม่มีการแจ้งเตือน</div></div>
+</div>
+
+<!-- REPORT MODAL -->
+<div id="reportModal">
+  <div class="rm-box">
+    <div class="rm-head">
+      <div>
+        <div class="rm-title">📊 รายงานประวัติไซต์งาน</div>
+        <div class="rm-sub" id="rmSubtitle">–</div>
+      </div>
+      <button class="rm-x" onclick="closeReport()">✕</button>
+    </div>
+    <div class="rm-tabs">
+      <button class="rm-tab on" onclick="rmTab('summary',this)">สรุปภาพรวม</button>
+      <button class="rm-tab" onclick="rmTab('dust',this)">📈 ประวัติฝุ่น</button>
+      <button class="rm-tab" onclick="rmTab('spray',this)">💧 ประวัติพ่นน้ำ</button>
+      <button class="rm-tab" onclick="rmTab('chart',this)">📉 กราฟ</button>
+      <button class="rm-tab" onclick="rmTab('compare',this)">⚖️ ก่อน/หลังพ่น</button>
+    </div>
+    <div class="rm-body" id="rmBody">กำลังโหลด...</div>
+    <div class="rm-export">
+      <button class="exp-btn csv"   onclick="exportCSV()">⬇ CSV</button>
+      <button class="exp-btn json"  onclick="exportJSON()">⬇ JSON</button>
+      <button class="exp-btn print" onclick="printReport()">🖨 พิมพ์รายงาน</button>
+      <span class="rm-rec" id="rmRec">0 records</span>
+    </div>
+  </div>
+</div>
+
+<!-- LEFT SIDEBAR -->
+<div class="sidebar left">
+
+  <!-- sensors -->
+  <div>
+    <div class="s-head">เซนเซอร์ PM2.5 · 4 มุม</div>
+    <div id="sensorList" style="display:flex;flex-direction:column;gap:.35rem;margin-top:.5rem;"></div>
+  </div>
+
+  <!-- auto mode -->
+  <div>
+    <div class="s-head">โหมดอัตโนมัติ</div>
+    <div style="display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem;">
+      <div class="auto-row">
+        <span class="auto-lbl">AUTO SPRAY · เมื่อ PM เกิน threshold</span>
+        <label class="tog">
+          <input type="checkbox" id="autoTog" onchange="setAuto(this.checked)">
+          <div class="tog-track"></div>
+          <div class="tog-thumb"></div>
+        </label>
+      </div>
+      <div class="gauge-box" style="padding:.7rem .8rem;">
+        <div class="thr-row">
+          <span class="thr-lbl">PM THRESHOLD</span>
+          <span class="thr-val" id="thrDisp">25 µg/m³</span>
+        </div>
+        <input type="range" id="thrSlider" min="10" max="75" value="25" oninput="setThresh(this.value)">
+      </div>
+      <!-- Humidity Stop Threshold -->
+      <div class="auto-row" style="flex-direction:column;align-items:stretch;gap:.35rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="auto-lbl" style="display:flex;align-items:center;gap:.4rem;">
+            💧 หยุดพ่นเมื่อชื้นเกิน
+            <label class="tog" style="width:32px;height:18px;">
+              <input type="checkbox" id="humStopTog" onchange="setHumStop(this.checked)" checked>
+              <div class="tog-track"></div>
+              <div class="tog-thumb"></div>
+            </label>
+          </span>
+          <span class="thr-val" id="humStopDisp" style="color:var(--water);">80%</span>
+        </div>
+        <input type="range" id="humStopSlider" min="50" max="99" value="80" oninput="setHumStopThresh(this.value)"
+          style="background:linear-gradient(90deg,var(--water),#818cf8);">
+        <div id="humStopStatus" style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--dim);text-align:center;padding:.2rem .4rem;border-radius:4px;background:var(--ink);">
+          ความชื้นปัจจุบัน: -- %
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- sprinklers -->
+  <div>
+    <div class="s-head">ระบบพ่นน้ำ · Manual</div>
+    <div class="sp-bulk" style="margin-top:.5rem;margin-bottom:.4rem;">
+      <button class="btn-sm on-all" onclick="bulkSpray(true)">⛲ เปิดทั้งหมด</button>
+      <button class="btn-sm off-all" onclick="bulkSpray(false)">✕ ปิดทั้งหมด</button>
+    </div>
+    <div class="sp-grid" id="spList"></div>
+  </div>
+
+</div>
+
+<!-- CANVAS -->
+<div class="map-wrap">
+  <canvas id="c"></canvas>
+
+  <div class="toolbar">
+    <button class="t-btn on" id="lb-dust"     onclick="setLayer('dust',this)">Dust</button>
+    <button class="t-btn"    id="lb-heat"     onclick="setLayer('heat',this)">Heatmap</button>
+    <button class="t-btn"    id="lb-forecast" onclick="setLayer('forecast',this)">Forecast</button>
+    <button class="t-btn"    id="lb-wind"     onclick="setLayer('wind',this)">Wind</button>
+    <div class="t-div"></div>
+    <button class="t-btn" onclick="randWind()">↻ ลม</button>
+  </div>
+</div>
+
+<!-- RIGHT SIDEBAR -->
+<div class="sidebar right">
+
+  <!-- wind -->
+  <div>
+    <div class="s-head">ทิศทางลม</div>
+    <div class="wind-box" style="margin-top:.5rem;">
+      <div class="compass-wrap"><canvas id="compass" width="74" height="74"></canvas></div>
+      <div class="wind-info">
+        <div class="wind-dir" id="wdir">NE</div>
+        <div class="wind-spd">ความเร็ว <b id="wspd">3.2</b> m/s</div>
+        <div class="wind-gust" id="wgust">กระโชก 5.1 m/s</div>
+        <div style="margin-top:.35rem;font-family:'Share Tech Mono',monospace;font-size:.55rem;" id="windSrcBadge">⟳ กำลังดึงข้อมูล...</div>
+        <div style="margin-top:.15rem;font-family:'Share Tech Mono',monospace;font-size:.5rem;color:var(--fog);">📍 ตลิ่งชัน กทม.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- selected sensor gauge -->
+  <div>
+    <div class="s-head">เซนเซอร์ที่เลือก</div>
+    <div class="gauge-box" style="margin-top:.5rem;">
+      <div class="gb-lbl" id="gbLbl">S-NW · มุมตะวันตกเฉียงเหนือ</div>
+      <div class="gb-val-row">
+        <span class="gb-val" id="gbVal">--</span>
+        <span class="gb-unit">µg/m³</span>
+      </div>
+      <div class="gb-bar"><div class="gb-fill" id="gbBar"></div></div>
+      <div class="gb-status" id="gbStatus">--</div>
+    </div>
+  </div>
+
+  <!-- AQI -->
+  <div>
+    <div class="s-head">ระดับ AQI</div>
+    <div style="margin-top:.5rem;">
+      <div class="aqi-item" id="aq-ok"     style="--ai-c:#38b6e8"><div class="aqi-pip" style="background:#38b6e8"></div><span class="aqi-name">ดีมาก</span><span class="aqi-rng">0–15</span></div>
+      <div class="aqi-item" id="aq-mod"    style="--ai-c:#22c55e"><div class="aqi-pip" style="background:#22c55e"></div><span class="aqi-name">ดี</span><span class="aqi-rng">15–25</span></div>
+      <div class="aqi-item" id="aq-warn"   style="--ai-c:#eab308"><div class="aqi-pip" style="background:#eab308"></div><span class="aqi-name">ปานกลาง</span><span class="aqi-rng">25–37.5</span></div>
+      <div class="aqi-item" id="aq-danger" style="--ai-c:#f97316"><div class="aqi-pip" style="background:#f97316"></div><span class="aqi-name">เริ่มมีผลต่อสุขภาพ</span><span class="aqi-rng">37.5–75</span></div>
+      <div class="aqi-item" id="aq-crit"   style="--ai-c:#ef4444"><div class="aqi-pip" style="background:#ef4444"></div><span class="aqi-name">มีผลต่อสุขภาพ</span><span class="aqi-rng">&gt;75</span></div>
+    </div>
+  </div>
+
+  <!-- forecast -->
+  <div>
+    <div class="s-head">พยากรณ์การฟุ้ง · 30 นาที</div>
+    <div class="gauge-box" style="margin-top:.5rem;">
+      <div class="fc-desc" id="fcDesc">–</div>
+      <div class="fc-zones" id="fcZones"></div>
+    </div>
+  </div>
+
+  <!-- temperature & humidity -->
+  <div>
+    <div class="s-head">อุณหภูมิ &amp; ความชื้น</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.35rem;margin-top:.5rem;">
+      <div class="gauge-box" style="padding:.65rem .75rem;">
+        <div class="gb-lbl">อุณหภูมิ</div>
+        <div style="display:flex;align-items:baseline;gap:.25rem;margin:.3rem 0;">
+          <span id="tempVal" style="font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;color:#f97316;line-height:1;">--</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--dim);">°C</span>
+        </div>
+        <div id="tempBar" style="height:3px;background:var(--edge2);border-radius:2px;overflow:hidden;margin-bottom:.3rem;">
+          <div id="tempFill" style="height:100%;border-radius:2px;background:#f97316;width:50%;transition:width .8s"></div>
+        </div>
+        <div id="tempLbl" style="font-size:.6rem;color:var(--dim);">--</div>
+      </div>
+      <div class="gauge-box" style="padding:.65rem .75rem;">
+        <div class="gb-lbl">ความชื้น</div>
+        <div style="display:flex;align-items:baseline;gap:.25rem;margin:.3rem 0;">
+          <span id="humVal" style="font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;color:#38b6e8;line-height:1;">--</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--dim);">%</span>
+        </div>
+        <div style="height:3px;background:var(--edge2);border-radius:2px;overflow:hidden;margin-bottom:.3rem;">
+          <div id="humFill" style="height:100%;border-radius:2px;background:#38b6e8;width:50%;transition:width .8s"></div>
+        </div>
+        <div id="humLbl" style="font-size:.6rem;color:var(--dim);">--</div>
+      </div>
+    </div>
+    <div style="margin-top:.35rem;font-family:'Share Tech Mono',monospace;font-size:.5rem;color:var(--fog);text-align:right;" id="envSrcBadge">⟳ กำลังดึงข้อมูล...</div>
+  </div>
+
+  <!-- mini chart -->
+  <div>
+    <div class="s-head">กราฟ 6 ชม. ล่าสุด</div>
+    <div class="mchart-wrap" style="margin-top:.5rem;">
+      <div class="mc-lbl" id="mcLbl">–</div>
+      <svg id="mc" width="100%" height="65" viewBox="0 0 240 65" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════
+const SENSORS = [
+  { id:'S-NW', name:'มุม NW', corner:'NW', cx:.10, cy:.10, pm:28.4 },
+  { id:'S-NE', name:'มุม NE', corner:'NE', cx:.90, cy:.10, pm:43.1 },
+  { id:'S-SE', name:'มุม SE', corner:'SE', cx:.90, cy:.90, pm:11.2 },
+  { id:'S-SW', name:'มุม SW', corner:'SW', cx:.10, cy:.90, pm: 8.6 },
+];
+
+const SPRINKLERS = [
+  { id:'N1', name:'เหนือ 1', side:'N', px:.30, py:.03 },
+  { id:'N2', name:'เหนือ 2', side:'N', px:.50, py:.03 },
+  { id:'N3', name:'เหนือ 3', side:'N', px:.70, py:.03 },
+  { id:'E1', name:'ออก 1',   side:'E', px:.97, py:.30 },
+  { id:'E2', name:'ออก 2',   side:'E', px:.97, py:.50 },
+  { id:'E3', name:'ออก 3',   side:'E', px:.97, py:.70 },
+  { id:'S1', name:'ใต้ 1',   side:'S', px:.30, py:.97 },
+  { id:'S2', name:'ใต้ 2',   side:'S', px:.50, py:.97 },
+  { id:'S3', name:'ใต้ 3',   side:'S', px:.70, py:.97 },
+  { id:'W1', name:'ตะวันตก 1',side:'W', px:.03, py:.30 },
+  { id:'W2', name:'ตะวันตก 2',side:'W', px:.03, py:.50 },
+  { id:'W3', name:'ตะวันตก 3',side:'W', px:.03, py:.70 },
+].map(s => ({ ...s, on:false }));
+
+let wind    = { angle:45, speed:3.2, gust:5.1 };
+let env     = { temp: null, humidity: null, source: 'loading' };
+let autoMode = false;
+let humStopEnabled = true;   // หยุดพ่นอัตโนมัติเมื่อความชื้นเกิน
+let humStopThresh  = 80;     // % ความชื้นที่จะหยุดพ่น
+let _humStopped    = false;  // state ว่ากำลังถูก stop โดย humidity
+let thresh   = 25;
+let selIdx   = 0;
+let layer    = 'dust';
+let frame    = 0;
+
+let particles  = [];
+let waterDrops = [];
+
+// ════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════
+const col = v => v>75?'#ef4444':v>37.5?'#f97316':v>25?'#eab308':v>15?'#22c55e':'#38b6e8';
+const lv  = v => v>75?'มีผลต่อสุขภาพ':v>37.5?'เริ่มมีผลต่อสุขภาพ':v>25?'ปานกลาง':v>15?'ดี':'ดีมาก';
+const lvKey=v => v>75?'aq-crit':v>37.5?'aq-danger':v>25?'aq-warn':v>15?'aq-mod':'aq-ok';
+const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+const dirOf= a => dirs[Math.round(((a%360)+360)%360/45)%8];
+const oppOf= d => ({N:'S',S:'N',E:'W',W:'E',NE:'SW',SW:'NE',NW:'SE',SE:'NW'})[d]||'SW';
+
+// ════════════════════════════════════════════════════════
+//  CLOCK
+// ════════════════════════════════════════════════════════
+setInterval(()=>{ document.getElementById('clk').textContent=new Date().toLocaleTimeString('th-TH'); },1000);
+
+// ════════════════════════════════════════════════════════
+//  NOTIFICATION SYSTEM
+// ════════════════════════════════════════════════════════
+const notifLog = [];
+let unread     = 0;
+let drawerOpen = false;
+let nFilter    = 'all';
+
+const NColor = {
+  danger:'#ef4444', warn:'#f97316', water:'#38b6e8',
+  wind:'#818cf8', auto:'#00d4c8', info:'#5a6e80'
+};
+
+function notify({ type='info', ico, title, msg, dur=5000 }) {
+  const t = new Date().toLocaleTimeString('th-TH');
+  const n = { type, ico, title, msg, t, id: Date.now() };
+  notifLog.unshift(n);
+  if (notifLog.length > 100) notifLog.pop();
+  if (!drawerOpen) {
+    unread++;
+    const b = document.getElementById('bellBadge');
+    b.textContent = unread > 99 ? '99+' : unread;
+    b.classList.add('show');
+  }
+  renderDrawer();
+  showToast(n, dur);
+}
+
+function showToast(n, dur) {
+  const c = NColor[n.type] || NColor.info;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.setProperty('--tc', c);
+  el.style.setProperty('--td', dur+'ms');
+  el.innerHTML = `
+    <span class="t-ico">${n.ico}</span>
+    <div class="t-body">
+      <div class="t-title">${n.title}</div>
+      <div class="t-msg">${n.msg}</div>
+      <div class="t-time">${n.t}</div>
+    </div>
+    <button class="t-close" onclick="killToast(this.parentElement)">✕</button>
+    <div class="t-bar"></div>`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>killToast(el), dur);
+}
+
+function killToast(el) {
+  if (!el || el.classList.contains('tout')) return;
+  el.classList.add('tout');
+  setTimeout(()=>el.remove(), 300);
+}
+
+function toggleDrawer() {
+  drawerOpen = !drawerOpen;
+  document.getElementById('drawer').classList.toggle('open', drawerOpen);
+  if (drawerOpen) {
+    unread = 0;
+    const b = document.getElementById('bellBadge');
+    b.textContent = '0'; b.classList.remove('show');
+    renderDrawer();
+  }
+}
+
+function setFilter(f, btn) {
+  nFilter = f;
+  document.querySelectorAll('.dr-f').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderDrawer();
+}
+
+function clearLog() {
+  notifLog.length = 0; unread = 0;
+  document.getElementById('bellBadge').classList.remove('show');
+  renderDrawer();
+}
+
+function renderDrawer() {
+  const filtered = nFilter==='all' ? notifLog : notifLog.filter(n=>n.type===nFilter);
+  document.getElementById('drCount').textContent = filtered.length+' รายการ';
+  const list = document.getElementById('drList');
+  if (!filtered.length) { list.innerHTML='<div class="dr-empty">ไม่มีการแจ้งเตือนในหมวดนี้</div>'; return; }
+  list.innerHTML = filtered.map(n=>`
+    <div class="nr-item" style="--ni-c:${NColor[n.type]||NColor.info}">
+      <span class="nr-ico">${n.ico}</span>
+      <div class="nr-body">
+        <div class="nr-title">${n.title}</div>
+        <div class="nr-msg">${n.msg}</div>
+        <div class="nr-time">${n.t}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ─── smart PM-level change detection ───────────────────
+const pmState = {};
+SENSORS.forEach(s=>{ pmState[s.id]=lvKey(s.pm); });
+let lastWindAlert=0;
+
+function checkAlerts() {
+  SENSORS.forEach(s=>{
+    const prev=pmState[s.id], cur=lvKey(s.pm);
+    if (prev!==cur) {
+      // When autoMode is ON, runAuto() already fires checkAlert() — only emit recovery toasts to avoid duplicates
+      if (!autoMode) {
+        if (cur==='aq-crit')   notify({type:'danger',ico:'🚨',title:`วิกฤต ${s.id}`,msg:`PM2.5 = ${s.pm.toFixed(1)} µg/m³ · หยุดงานและอพยพทันที`,dur:9000});
+        else if(cur==='aq-danger'&&prev!=='aq-crit')
+                                notify({type:'danger',ico:'⚠️',title:`อันตราย ${s.id}`,msg:`PM2.5 = ${s.pm.toFixed(1)} µg/m³ · สวมหน้ากาก N95`,dur:6000});
+        else if(cur==='aq-warn'&&(prev==='aq-ok'||prev==='aq-mod'))
+                                notify({type:'warn',ico:'⚡',title:`แจ้งเตือน ${s.id}`,msg:`PM2.5 = ${s.pm.toFixed(1)} µg/m³ · เริ่มมีผลต่อสุขภาพ`,dur:5000});
+      }
+      // Recovery alerts always fire regardless of mode
+      if ((cur==='aq-ok'||cur==='aq-mod')&&(prev==='aq-danger'||prev==='aq-crit'))
+                              notify({type:'info',ico:'✅',title:`ดีขึ้น ${s.id}`,msg:`PM2.5 ลดเหลือ ${s.pm.toFixed(1)} µg/m³ · กลับสู่ปลอดภัย`,dur:4000});
+      pmState[s.id]=cur;
+    }
+  });
+  if (Date.now()-lastWindAlert>30000 && wind.speed>5.5) {
+    notify({type:'wind',ico:'🌬️',title:'ลมแรง',msg:`ลม ${wind.speed.toFixed(1)} m/s ทิศ ${dirOf(wind.angle)} · ฝุ่นอาจฟุ้งเร็ว`,dur:5000});
+    lastWindAlert=Date.now();
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  SENSOR LIST
+// ════════════════════════════════════════════════════════
+function renderSensors() {
+  document.getElementById('sensorList').innerHTML = SENSORS.map((s,i)=>`
+    <div class="sensor-card ${i===selIdx?'sel':''}" style="--sc:${col(s.pm)}" onclick="selectS(${i})">
+      <div class="sc-top"><span class="sc-loc">${s.name}</span><span class="sc-id">${s.id}</span></div>
+      <div class="sc-bottom">
+        <span><span class="sc-val">${s.pm.toFixed(1)}</span><span class="sc-unit">µg/m³</span></span>
+        <span class="sc-lv">${lv(s.pm)}</span>
+      </div>
+    </div>`).join('');
+}
+function selectS(i) { selIdx=i; renderSensors(); updateRight(); }
+
+// ════════════════════════════════════════════════════════
+//  SPRINKLER LIST
+// ════════════════════════════════════════════════════════
+function renderSprinklers() {
+  document.getElementById('spList').innerHTML = SPRINKLERS.map((sp,i)=>`
+    <div class="sp-item">
+      <div class="sp-top">
+        <span class="sp-name">${sp.name}</span>
+        <span class="sp-status ${sp.on?'on':'off'}">${sp.on?'ON':'OFF'}</span>
+      </div>
+      <button class="sp-btn ${sp.on?'on':''}" onclick="toggleSP(${i})">${sp.on?'ปิด':'เปิด'}</button>
+    </div>`).join('');
+}
+
+function toggleSP(i) {
+  SPRINKLERS[i].on = !SPRINKLERS[i].on;
+  renderSprinklers();
+  notify({
+    type:'water', ico: SPRINKLERS[i].on?'💧':'🔴',
+    title: SPRINKLERS[i].on?`เปิด SP-${SPRINKLERS[i].id}`:`ปิด SP-${SPRINKLERS[i].id}`,
+    msg: SPRINKLERS[i].on?`${SPRINKLERS[i].name} เริ่มทำงาน`:`${SPRINKLERS[i].name} หยุดทำงาน`,
+    dur:3500
+  });
+}
+
+function bulkSpray(on) {
+  SPRINKLERS.forEach(s=>s.on=on); renderSprinklers();
+  notify({ type:'water', ico:on?'⛲':'🔴',
+    title: on?'เปิดทุกหัวพ่น':'ปิดทุกหัวพ่น',
+    msg: on?'หัวพ่น 12 หัวทำงานพร้อมกัน':'หัวพ่นทั้งหมดหยุดทำงาน', dur:4000 });
+}
+
+// ════════════════════════════════════════════════════════
+//  AUTO MODE
+// ════════════════════════════════════════════════════════
+function setAuto(on) {
+  autoMode=on;
+  if (!on) {
+    SPRINKLERS.forEach(sp=>sp.on=false);
+    renderSprinklers();
+    _lastSprayMode = '';
+  }
+  notify({ type:'auto', ico:on?'🤖':'🔕',
+    title:on?'เปิด Auto Mode':'ปิด Auto Mode',
+    msg:on?`พ่นน้ำอัตโนมัติเมื่อ PM > ${thresh} µg/m³`:'สลับเป็น Manual Mode · หัวพ่นทั้งหมดปิดแล้ว',
+    dur:4000 });
+}
+
+function setThresh(v) {
+  thresh=+v;
+  document.getElementById('thrDisp').textContent=v+' µg/m³';
+}
+
+function setHumStop(on) {
+  humStopEnabled = on;
+  notify({ type:'water', ico: on ? '💧' : '🔓',
+    title: on ? 'เปิดระบบหยุดพ่นอัตโนมัติ (ความชื้น)' : 'ปิดระบบหยุดพ่นตามความชื้น',
+    msg: on ? `จะหยุดพ่นน้ำเมื่อความชื้น ≥ ${humStopThresh}%` : 'พ่นน้ำต่อเนื่องไม่คำนึงความชื้น',
+    dur: 4000 });
+  updateHumStopStatus();
+}
+
+function setHumStopThresh(v) {
+  humStopThresh = +v;
+  document.getElementById('humStopDisp').textContent = v + '%';
+  updateHumStopStatus();
+}
+
+function updateHumStopStatus() {
+  const el = document.getElementById('humStopStatus');
+  if (!el) return;
+  const h = env.humidity;
+  const over = humStopEnabled && h != null && h >= humStopThresh;
+  el.textContent = h != null
+    ? `ความชื้นปัจจุบัน: ${h}% ${over ? '🔴 หยุดพ่น!' : (humStopEnabled ? '✅ ปกติ' : '⚪ ไม่ตรวจ')}`
+    : 'ความชื้นปัจจุบัน: -- %';
+  el.style.color  = over ? 'var(--water)' : 'var(--dim)';
+  el.style.background = over ? 'rgba(56,182,232,.12)' : 'var(--ink)';
+  el.style.border = over ? '1px solid rgba(56,182,232,.3)' : '1px solid transparent';
+}
+
+// ════════════════════════════════════════════════════════
+//  SMART DUST CONTROL — ใช้ Logic ของคุณ (ดัดแปลงเชื่อม UI)
+// ════════════════════════════════════════════════════════
+
+/* ── Detect sensor with highest PM ── */
+function detectDustSource(sensors) {
+  return sensors.reduce((max, s) => s.pm > max.pm ? s : max, sensors[0]);
+}
+
+/* ── Map wind direction → zones ที่ควรพ่นรับลม ── */
+function windSprayZone(windDir) {
+  const map = {
+    N:['S'], NE:['SW'], E:['W'], SE:['NW'],
+    S:['N'], SW:['NE'], W:['E'], NW:['SE']
+  };
+  return map[windDir] || [];
+}
+
+/* ── ระดับการพ่น ── */
+function sprayControl(pm) {
+  if (pm > 75)    return 'ALL';
+  if (pm > 50)    return 'MULTI';
+  if (pm > thresh) return 'LOCAL';
+  return 'OFF';
+}
+
+/* ── Map zone string → sprinkler sides ── */
+function zonesToSides(zones) {
+  // zones อาจเป็น ['SW'] หรือ ['NW'] ฯลฯ
+  // corner เช่น 'NW' → sides N,W / 'NE' → N,E
+  const sideMap = { N:['N'], S:['S'], E:['E'], W:['W'],
+                    NE:['N','E'], NW:['N','W'], SE:['S','E'], SW:['S','W'] };
+  const sides = new Set();
+  zones.forEach(z => (sideMap[z]||[z]).forEach(s => sides.add(s)));
+  return [...sides];
+}
+
+/* ── Activate sprinklers ตาม zone list ── */
+function activateSprinklers(zones) {
+  const sides = zonesToSides(zones);
+  SPRINKLERS.forEach(sp => { sp.on = sides.includes(sp.side); });
+  renderSprinklers();
+}
+
+/* ── Alert → เชื่อมกับระบบ notify() ── */
+function checkAlert(pm) {
+  if (pm > 100)   notify({ type:'danger', ico:'🚨', title:'ฝุ่นอันตรายมาก',   msg:`PM2.5 = ${pm.toFixed(1)} µg/m³ · ทุกหัวพ่นเปิดหมดแล้ว`, dur:8000 });
+  else if(pm>75)  notify({ type:'danger', ico:'⚠️', title:'ฝุ่นสูงมาก',       msg:`PM2.5 = ${pm.toFixed(1)} µg/m³ · สั่งพ่นหลายโซน`, dur:6000 });
+  else if(pm>thresh) notify({ type:'warn',ico:'🌫️', title:'เริ่มมีผลต่อสุขภาพ',msg:`PM2.5 = ${pm.toFixed(1)} µg/m³ · พ่นเฉพาะจุด`, dur:5000 });
+}
+
+/* ── Main Auto Logic — see canonical runAuto() defined below with logSprayChange integration ── */
+let _lastSprayMode = '';
+let _lastAlertPM   = 0;
+
+// ════════════════════════════════════════════════════════
+//  WIND — Live from Open-Meteo (ตลิ่งชัน กทม.)
+//  lat 13.7889, lon 100.4531
+// ════════════════════════════════════════════════════════
+const SITE_LAT = 13.7889;
+const SITE_LON = 100.4531;
+let windSource = 'simulated'; // 'live' | 'simulated'
+
+async function fetchLiveWind() {
+  const el = document.getElementById('windSrcBadge');
+  try {
+    if(el) { el.textContent='⟳ กำลังดึงข้อมูล...'; el.style.color='var(--dim)'; }
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${SITE_LAT}&longitude=${SITE_LON}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=Asia%2FBangkok&wind_speed_unit=ms`;
+    const res  = await fetch(url);
+    if (!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    const cur  = data.current;
+    wind.angle = cur.wind_direction_10m;          // degrees (meteorological: FROM)
+    wind.speed = cur.wind_speed_10m;              // m/s
+    wind.gust  = cur.wind_gusts_10m ?? wind.speed + 1.5;
+    windSource = 'live';
+    updateWindUI();
+    if(el) { el.textContent='🛰️ LIVE · Open-Meteo'; el.style.color='var(--cyan)'; }
+    notify({ type:'wind', ico:'🌬️', title:'อัปเดตข้อมูลลมจริง',
+      msg:`ตลิ่งชัน กทม. · ${wind.speed.toFixed(1)} m/s ทิศ ${dirOf(wind.angle)} · กระโชก ${wind.gust.toFixed(1)} m/s`,
+      dur:5000 });
+  } catch(e) {
+    windSource = 'simulated';
+    if(el) { el.textContent='⚠️ ใช้ข้อมูลจำลอง'; el.style.color='var(--orange)'; }
+    notify({ type:'info', ico:'📡', title:'ไม่สามารถดึงข้อมูลลม',
+      msg:'ใช้ข้อมูลจำลองแทน · จะลองอีกครั้งใน 5 นาที', dur:4000 });
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  ENV — Live Temperature & Humidity from Open-Meteo
+// ════════════════════════════════════════════════════════
+async function fetchLiveEnv() {
+  const el = document.getElementById('envSrcBadge');
+  try {
+    if(el) { el.textContent='⟳ กำลังดึงข้อมูล...'; el.style.color='var(--dim)'; }
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${SITE_LAT}&longitude=${SITE_LON}&current=temperature_2m,relative_humidity_2m&timezone=Asia%2FBangkok`;
+    const res  = await fetch(url);
+    if (!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    const cur  = data.current;
+    env.temp     = +cur.temperature_2m.toFixed(1);
+    env.humidity = Math.round(cur.relative_humidity_2m);
+    env.source   = 'live';
+    updateEnvUI();
+    if(el) { el.textContent='🛰️ LIVE · Open-Meteo'; el.style.color='var(--cyan)'; }
+  } catch(e) {
+    // Simulate realistic Bangkok values if API fails
+    if (env.temp === null) {
+      env.temp     = +(28 + Math.random()*6).toFixed(1);
+      env.humidity = Math.round(55 + Math.random()*30);
+    } else {
+      env.temp     = +(env.temp + (Math.random()-.5)*.3).toFixed(1);
+      env.humidity = Math.min(99, Math.max(30, Math.round(env.humidity + (Math.random()-.5)*2)));
+    }
+    env.source = 'simulated';
+    updateEnvUI();
+    if(el) { el.textContent='⚠️ ข้อมูลจำลอง'; el.style.color='var(--orange)'; }
+  }
+}
+
+function updateEnvUI() {
+  const tv = document.getElementById('tempVal');
+  const hv = document.getElementById('humVal');
+  const tf = document.getElementById('tempFill');
+  const hf = document.getElementById('humFill');
+  const tl = document.getElementById('tempLbl');
+  const hl = document.getElementById('humLbl');
+  if (!tv) return;
+  const t = env.temp ?? '--', h = env.humidity ?? '--';
+  tv.textContent = t !== '--' ? t : '--';
+  hv.textContent = h !== '--' ? h : '--';
+  // temp bar: 20-45°C range
+  const tPct = t !== '--' ? Math.min(100, Math.max(0,((t-18)/27)*100)) : 50;
+  const tColor = t > 38 ? '#ef4444' : t > 33 ? '#f97316' : t > 28 ? '#eab308' : '#22c55e';
+  tf.style.width   = tPct+'%';
+  tf.style.background = tColor;
+  tv.style.color   = tColor;
+  tl.textContent   = t > 38 ? 'ร้อนจัด' : t > 33 ? 'ร้อน' : t > 28 ? 'อบอุ่น' : 'เย็น';
+  tl.style.color   = tColor;
+  // humidity bar
+  const hPct = h !== '--' ? Math.min(100, h) : 50;
+  const hColor = h > 80 ? '#38b6e8' : h > 60 ? '#818cf8' : h > 40 ? '#eab308' : '#f97316';
+  hf.style.width   = hPct+'%';
+  hf.style.background = hColor;
+  hv.style.color   = hColor;
+  hl.textContent   = h > 80 ? 'ชื้นมาก' : h > 60 ? 'ชื้น' : h > 40 ? 'ปานกลาง' : 'แห้ง';
+  hl.style.color   = hColor;
+  updateHumStopStatus();
+}
+
+function randWind() {
+  wind.angle = Math.random()*360;
+  wind.speed = 1+Math.random()*8;
+  wind.gust  = wind.speed+Math.random()*3;
+  windSource = 'simulated';
+  const el=document.getElementById('windSrcBadge');
+  if(el){ el.textContent='🎲 จำลอง'; el.style.color='var(--dim)'; }
+  updateWindUI();
+}
+
+function updateWindUI() {
+  document.getElementById('wdir').textContent = dirOf(wind.angle);
+  document.getElementById('wspd').textContent = wind.speed.toFixed(1);
+  document.getElementById('wgust').textContent = `กระโชก ${wind.gust.toFixed(1)} m/s`;
+  drawCompass();
+  renderForecast();
+}
+
+function drawCompass() {
+  const cv=document.getElementById('compass');
+  const cx=cv.getContext('2d');
+  const S=74,C=37,R=30;
+  cx.clearRect(0,0,S,S);
+  cx.beginPath(); cx.arc(C,C,R,0,Math.PI*2);
+  cx.fillStyle='rgba(8,12,16,.7)'; cx.fill();
+  cx.strokeStyle='rgba(129,140,248,.3)'; cx.lineWidth=1.2; cx.stroke();
+  // ticks
+  for(let i=0;i<8;i++){
+    const a=(i*45-90)*Math.PI/180;
+    const inner=i%2===0?R-6:R-3;
+    cx.beginPath(); cx.moveTo(C+Math.cos(a)*inner,C+Math.sin(a)*inner);
+    cx.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);
+    cx.strokeStyle='rgba(129,140,248,.2)'; cx.lineWidth=1; cx.stroke();
+  }
+  // cardinals
+  [['N',0],['E',90],['S',180],['W',270]].forEach(([l,a])=>{
+    const r=(a-90)*Math.PI/180;
+    cx.font=`bold 7px 'Share Tech Mono'`; cx.textAlign='center'; cx.textBaseline='middle';
+    cx.fillStyle=l==='N'?'#ef4444':'rgba(129,140,248,.7)';
+    cx.fillText(l,C+Math.cos(r)*(R-8),C+Math.sin(r)*(R-8));
+  });
+  // arrow
+  const rad=wind.angle*Math.PI/180;
+  const ex=C+Math.cos(rad)*20, ey=C+Math.sin(rad)*20;
+  cx.beginPath(); cx.moveTo(C,C); cx.lineTo(ex,ey);
+  cx.strokeStyle='#818cf8'; cx.lineWidth=1.5; cx.stroke();
+  cx.beginPath();
+  cx.moveTo(ex,ey);
+  cx.lineTo(ex-Math.cos(rad-.45)*9,ey-Math.sin(rad-.45)*9);
+  cx.lineTo(ex-Math.cos(rad+.45)*9,ey-Math.sin(rad+.45)*9);
+  cx.closePath(); cx.fillStyle='#818cf8'; cx.fill();
+  // center
+  cx.beginPath(); cx.arc(C,C,2.5,0,Math.PI*2); cx.fillStyle=var_text(); cx.fill();
+}
+function var_text(){ return '#c8d8e8'; }
+
+// ════════════════════════════════════════════════════════
+//  RIGHT PANEL
+// ════════════════════════════════════════════════════════
+function updateRight() {
+  const s=SENSORS[selIdx], c=col(s.pm);
+  document.getElementById('gbLbl').textContent=`${s.id} · ${s.name}`;
+  document.getElementById('gbVal').textContent=s.pm.toFixed(1);
+  document.getElementById('gbVal').style.color=c;
+  document.getElementById('gbBar').style.width=Math.min(s.pm,100)+'%';
+  document.getElementById('gbBar').style.background=c;
+  document.getElementById('gbStatus').textContent=lv(s.pm);
+  document.getElementById('gbStatus').style.color=c;
+  ['aq-ok','aq-mod','aq-warn','aq-danger','aq-crit'].forEach(id=>document.getElementById(id).classList.remove('lit'));
+  document.getElementById(lvKey(s.pm)).classList.add('lit');
+  drawMiniChart(s.pm,s.id);
+  renderForecast();
+}
+
+function renderForecast() {
+  const dir=dirOf(wind.angle), opp=oppOf(dir);
+  const maxS=SENSORS.reduce((a,b)=>b.pm>a.pm?b:a);
+  document.getElementById('fcDesc').textContent=`ลมพัดทิศ ${dir} → ฝุ่นจาก ${maxS.id} จะฟุ้งไปทาง ${opp}`;
+  document.getElementById('fcZones').innerHTML = SENSORS.map(s=>{
+    const diff=((s.corner==='NW'?-135:s.corner==='NE'?-45:s.corner==='SE'?45:135)-wind.angle+360)%360;
+    const r=Math.max(1,s.pm*(1-Math.cos(diff*Math.PI/180)*.35));
+    const c=col(r); const label=r>35?'สูง':r>25?'กลาง':'ต่ำ';
+    return `<div class="fc-zone" style="border-color:${c}22;background:${c}0f">
+      <div class="fz-id">${s.id}</div>
+      <div class="fz-risk" style="color:${c}">${label}</div>
+    </div>`;
+  }).join('');
+}
+
+function drawMiniChart(cur, id) {
+  const svg=document.getElementById('mc');
+  const sIdx = SENSORS.findIndex(s=>s.id===id);
+  const key  = `s${sIdx+1}`;
+  // Use real history for this sensor (last 40 ticks); fall back to synthetic if not enough data
+  const hist = dustHistory.slice(-40);
+  const W=240,H=65;
+  let data;
+  if (hist.length >= 3) {
+    data = hist.map(r => +r[key] || cur);
+  } else {
+    const N=14;
+    data = Array.from({length:N},(_,i)=>{
+      const t=i/(N-1);
+      return Math.max(1,cur*(0.5+0.6*Math.abs(Math.sin(t*Math.PI*2.2+.7)))+(Math.random()-.5)*7);
+    });
+    data[data.length-1]=cur;
+  }
+  const N=data.length;
+  document.getElementById('mcLbl').textContent=`${id} · ${hist.length>=3?hist.length+' ticks':'6 ชม.'}`;
+  const mx=Math.max(...data,37.5)+4;
+  const tx=i=>(i/(N-1))*W, ty=v=>H-(v/mx)*(H-8)-4;
+  const poly=data.map((v,i)=>`${tx(i)},${ty(v)}`).join(' ');
+  const area=`M${tx(0)},${H} `+data.map((v,i)=>`L${tx(i)},${ty(v)}`).join(' ')+` L${W},${H} Z`;
+  const c=col(cur);
+  svg.innerHTML=`<defs>
+    <linearGradient id="mg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${c}" stop-opacity=".3"/>
+      <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <line x1="0" y1="${ty(37.5)}" x2="${W}" y2="${ty(37.5)}" stroke="#f97316" stroke-width=".6" stroke-dasharray="3,5" opacity=".4"/>
+    <line x1="0" y1="${ty(15)}" x2="${W}" y2="${ty(15)}" stroke="#22c55e" stroke-width=".6" stroke-dasharray="3,5" opacity=".3"/>
+    <path d="${area}" fill="url(#mg)"/>
+    <polyline points="${poly}" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="${tx(N-1)}" cy="${ty(cur)}" r="3.5" fill="${c}" stroke="#080c10" stroke-width="1.5"/>`;
+}
+
+// ════════════════════════════════════════════════════════
+//  CANVAS
+// ════════════════════════════════════════════════════════
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+
+function resize() {
+  const wrap=canvas.parentElement;
+  canvas.width=wrap.clientWidth; canvas.height=wrap.clientHeight;
+}
+window.addEventListener('resize',()=>{ resize(); });
+resize();
+
+function setLayer(l,btn) {
+  layer=l;
+  document.querySelectorAll('.t-btn').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+}
+
+function spawnDust(s) {
+  if (s.pm<5) return;
+  const r=wind.angle*Math.PI/180;
+  const spd=wind.speed*.0014;
+  particles.push({
+    x:s.cx+(Math.random()-.5)*.06,
+    y:s.cy+(Math.random()-.5)*.06,
+    vx:Math.cos(r)*spd+(Math.random()-.5)*.0006,
+    vy:Math.sin(r)*spd+(Math.random()-.5)*.0006,
+    life:1, decay:.004+Math.random()*.005,
+    size:1.5+Math.random()*2, pm:s.pm
+  });
+}
+
+function spawnWater(sp) {
+  const cx=.5, cy=.5;
+  const ang=Math.atan2(cy-sp.py, cx-sp.px)+(Math.random()-.5)*.7;
+  const spd=.0025+Math.random()*.003;
+  waterDrops.push({
+    x:sp.px, y:sp.py,
+    vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd,
+    life:1, decay:.025+Math.random()*.02,
+    size:1+Math.random()*1.5
+  });
+}
+
+function hexRgb(c) {
+  const h=c.slice(1);
+  return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];
+}
+
+function draw() {
+  frame++;
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const px=v=>v*W, py=v=>v*H;
+
+  // ── site boundary
+  ctx.strokeStyle='rgba(245,166,35,.45)'; ctx.lineWidth=2; ctx.setLineDash([]);
+  ctx.strokeRect(px(.06),py(.06),px(.88),py(.88));
+
+  // ── fence (perimeter)
+  ctx.strokeStyle='rgba(245,166,35,.1)'; ctx.lineWidth=1; ctx.setLineDash([2,6]);
+  ctx.strokeRect(px(.02),py(.02),px(.96),py(.96));
+  ctx.setLineDash([]);
+
+  // ── inner grid lines
+  ctx.strokeStyle='rgba(0,212,200,.07)'; ctx.lineWidth=1; ctx.setLineDash([3,6]);
+  [[px(.5),py(.06),px(.5),py(.94)],[px(.06),py(.5),px(.94),py(.5)]].forEach(([x1,y1,x2,y2])=>{
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // ── corner labels
+  ctx.font=`${Math.max(9,W*.009)}px 'Share Tech Mono'`;
+  ctx.fillStyle='rgba(90,110,128,.5)'; ctx.textAlign='left'; ctx.textBaseline='top';
+  [['NW',px(.07),py(.07)],['NE',px(.55),py(.07)],['SW',px(.07),py(.55)],['SE',px(.55),py(.55)]].forEach(([l,x,y])=>ctx.fillText('ZONE '+l,x,y));
+
+  // ── heatmap
+  if(layer==='heat'||layer==='dust'){
+    SENSORS.forEach(s=>{
+      const c=col(s.pm), rgb=hexRgb(c);
+      const r=Math.min(W,H)*.2*(s.pm/55+.25);
+      const g=ctx.createRadialGradient(px(s.cx),py(s.cy),0,px(s.cx),py(s.cy),r);
+      g.addColorStop(0,`rgba(${rgb.join(',')},${layer==='heat'?.28:.13})`);
+      g.addColorStop(1,`rgba(${rgb.join(',')},0)`);
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(px(s.cx),py(s.cy),r,0,Math.PI*2); ctx.fill();
+    });
+  }
+
+  // ── wind field
+  if(layer==='wind'||layer==='forecast'){
+    const cols=9,rows=7, rad=wind.angle*Math.PI/180;
+    const len=12+wind.speed*2.2;
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      const ox=px(.08+c/cols*.84), oy=py(.08+r/rows*.84);
+      const ex=ox+Math.cos(rad)*len, ey=oy+Math.sin(rad)*len;
+      ctx.strokeStyle='rgba(129,140,248,.25)'; ctx.lineWidth=.9;
+      ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(ex,ey); ctx.stroke();
+      ctx.fillStyle='rgba(129,140,248,.4)'; ctx.beginPath();
+      ctx.moveTo(ex,ey);
+      ctx.lineTo(ex-Math.cos(rad-.4)*5,ey-Math.sin(rad-.4)*5);
+      ctx.lineTo(ex-Math.cos(rad+.4)*5,ey-Math.sin(rad+.4)*5);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // ── forecast downwind zone
+  if(layer==='forecast'){
+    const opp=(wind.angle+180)*Math.PI/180;
+    const dist=Math.min(W,H)*.38;
+    const gx=W/2+Math.cos(opp)*dist*.32, gy=H/2+Math.sin(opp)*dist*.32;
+    const g=ctx.createRadialGradient(gx,gy,0,W/2,H/2,dist);
+    g.addColorStop(0,'rgba(239,68,68,.2)'); g.addColorStop(1,'rgba(239,68,68,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(gx,gy,dist,0,Math.PI*2); ctx.fill();
+    // label
+    ctx.fillStyle='rgba(239,68,68,.55)'; ctx.font=`9px 'Share Tech Mono'`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('▸ ฝุ่นจะฟุ้งไปทาง '+dirOf((wind.angle+180)%360), gx, gy);
+  }
+
+  // ── dust particles
+  if(frame%3===0) SENSORS.forEach(s=>spawnDust(s));
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    const rgb=hexRgb(col(p.pm));
+    ctx.beginPath(); ctx.arc(px(p.x),py(p.y),p.size,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${rgb.join(',')},${p.life*.45})`; ctx.fill();
+  });
+
+  // ── water drops + halos
+  SPRINKLERS.filter(s=>s.on).forEach(sp=>{ if(frame%2===0) spawnWater(sp); });
+  waterDrops=waterDrops.filter(d=>d.life>0);
+  waterDrops.forEach(d=>{
+    d.x+=d.vx; d.y+=d.vy; d.life-=d.decay;
+    ctx.beginPath(); ctx.arc(px(d.x),py(d.y),d.size,0,Math.PI*2);
+    ctx.fillStyle=`rgba(56,182,232,${d.life*.55})`; ctx.fill();
+  });
+  SPRINKLERS.filter(s=>s.on).forEach(sp=>{
+    const pulse=.1+Math.abs(Math.sin(frame*.09))*.25;
+    const r=Math.min(W,H)*.075;
+    const g=ctx.createRadialGradient(px(sp.px),py(sp.py),0,px(sp.px),py(sp.py),r);
+    g.addColorStop(0,`rgba(56,182,232,${pulse})`); g.addColorStop(1,'rgba(56,182,232,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(px(sp.px),py(sp.py),r,0,Math.PI*2); ctx.fill();
+  });
+
+  // ── sprinkler nodes
+  SPRINKLERS.forEach(sp=>{
+    const sx=px(sp.px), sy=py(sp.py);
+    if(sp.on){
+      const pulse=Math.abs(Math.sin(frame*.1));
+      ctx.beginPath(); ctx.arc(sx,sy,7+pulse*4,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(56,182,232,${.3+pulse*.3})`; ctx.lineWidth=1; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(sx,sy,4.5,0,Math.PI*2);
+    ctx.fillStyle=sp.on?'#38b6e8':'#26323f';
+    ctx.strokeStyle=sp.on?'rgba(56,182,232,.7)':'rgba(38,50,63,.9)';
+    ctx.lineWidth=1.5; ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(200,216,232,.45)'; ctx.font='5.5px Share Tech Mono'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(sp.id,sx,sy+6);
+  });
+
+  // ── sensor nodes
+  SENSORS.forEach((s,i)=>{
+    const sx=px(s.cx), sy=py(s.cy), c=col(s.pm), rgb=hexRgb(c);
+    const sel=i===selIdx, R=sel?16:11;
+    // pulse ring
+    if(sel){
+      ctx.beginPath(); ctx.arc(sx,sy,R+5+Math.sin(frame*.09)*3,0,Math.PI*2);
+      ctx.strokeStyle=c+'44'; ctx.lineWidth=1.5; ctx.stroke();
+    }
+    // glow
+    const g=ctx.createRadialGradient(sx,sy,0,sx,sy,R+10);
+    g.addColorStop(0,`rgba(${rgb.join(',')},${sel?.28:.22})`); g.addColorStop(1,`rgba(${rgb.join(',')},0)`);
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(sx,sy,R+10,0,Math.PI*2); ctx.fill();
+    // body
+    ctx.beginPath(); ctx.arc(sx,sy,R,0,Math.PI*2);
+    ctx.fillStyle=sel?c:'#0e1318';
+    ctx.strokeStyle=c; ctx.lineWidth=sel?0:2;
+    ctx.fill(); if(!sel)ctx.stroke();
+    // pm text
+    ctx.fillStyle=sel?'#000':c;
+    ctx.font=`bold ${sel?9:7.5}px 'Share Tech Mono'`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(s.pm.toFixed(0),sx,sy);
+    // label
+    ctx.fillStyle='rgba(200,216,232,.8)';
+    ctx.font=`${Math.max(7,W*.007)}px 'Share Tech Mono'`; ctx.textBaseline='top';
+    ctx.fillText(s.id,sx,sy+R+4);
+  });
+
+  // ── center wind indicator
+  const wrad=wind.angle*Math.PI/180, wlen=Math.min(W,H)*.065;
+  ctx.strokeStyle='rgba(129,140,248,.15)'; ctx.lineWidth=1.5; ctx.setLineDash([3,6]);
+  ctx.beginPath(); ctx.moveTo(W*.5,H*.5);
+  ctx.lineTo(W*.5+Math.cos(wrad)*wlen,H*.5+Math.sin(wrad)*wlen);
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='rgba(129,140,248,.2)';
+  ctx.font=`bold ${Math.max(8,W*.008)}px 'Share Tech Mono'`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(dirOf(wind.angle), W*.5, H*.5);
+
+  requestAnimationFrame(draw);
+}
+
+// canvas click
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=(e.clientX-r.left)/canvas.width, my=(e.clientY-r.top)/canvas.height;
+  let best=0, bD=99;
+  SENSORS.forEach((s,i)=>{ const d=Math.hypot(s.cx-mx,s.cy-my); if(d<bD){bD=d;best=i;} });
+  if(bD<.09) selectS(best);
+});
+
+// ════════════════════════════════════════════════════════
+//  HISTORY LOGGING
+// ════════════════════════════════════════════════════════
+const MAX_RECORDS = 2000;
+
+// ── Dust history: one record per tick (every 3s)
+// { ts, iso, s1, s2, s3, s4, avg, max, maxId, windDir, windSpd }
+const dustHistory = [];
+
+// ── Spray log: record every time spray mode changes
+// { ts, iso, mode, zones, sourceId, sourcePm, windDir, duration }
+const sprayLog = [];
+let _sprayStart = null;
+let _sprayModeActive = '';
+
+function logDustTick() {
+  const now = new Date();
+  const vals = SENSORS.map(s => +s.pm.toFixed(1));
+  const avg  = +(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1);
+  const maxV = Math.max(...vals);
+  const maxS = SENSORS[vals.indexOf(maxV)];
+  dustHistory.push({
+    ts:   now.getTime(),
+    iso:  now.toISOString(),
+    time: now.toLocaleTimeString('th-TH'),
+    date: now.toLocaleDateString('th-TH'),
+    s1: vals[0], s2: vals[1], s3: vals[2], s4: vals[3],
+    avg, max: maxV, maxId: maxS.id,
+    windDir: dirOf(wind.angle), windSpd: +wind.speed.toFixed(1),
+    sprayMode: _sprayModeActive || 'OFF',
+    temp: env.temp, humidity: env.humidity,
+  });
+  if (dustHistory.length > MAX_RECORDS) dustHistory.shift();
+}
+
+function logSprayChange(mode, zones, sourceId, sourcePm) {
+  const now = new Date();
+  // ── Water flow rates (ลิตร/นาที per nozzle ตามโหมด) ──
+  const flowPerNozzle = { ALL: 12, MULTI: 10, LOCAL: 8, 'HUM-STOP': 0, OFF: 0 };
+  // close previous log entry + คำนวณปริมาณน้ำรวม
+  if (_sprayStart && _sprayModeActive !== mode) {
+    const last = sprayLog[sprayLog.length-1];
+    if (last && !last.endTs) {
+      last.endTs    = now.getTime();
+      last.endIso   = now.toISOString();
+      last.duration = Math.round((last.endTs - last.ts)/1000);
+      // nozzles active ตอนนั้น
+      const nozzlesOn = SPRINKLERS.filter(s=>s.on).length || (() => {
+        if (last.mode==='ALL') return 12;
+        if (last.mode==='MULTI') return 6;
+        if (last.mode==='LOCAL') return 3;
+        return 0;
+      })();
+      const lpm = (flowPerNozzle[last.mode] || 0) * nozzlesOn;
+      last.waterLiters = +(lpm * (last.duration / 60)).toFixed(1);
+    }
+  }
+  if (mode !== _sprayModeActive) {
+    sprayLog.push({
+      ts:       now.getTime(),
+      iso:      now.toISOString(),
+      time:     now.toLocaleTimeString('th-TH'),
+      date:     now.toLocaleDateString('th-TH'),
+      mode, zones: zones.join(','),
+      sourceId, sourcePm: +sourcePm.toFixed(1),
+      windDir: dirOf(wind.angle), windSpd: +wind.speed.toFixed(1),
+      humidity: env.humidity,
+      endTs: null, duration: null, waterLiters: null,
+    });
+    if (sprayLog.length > MAX_RECORDS) sprayLog.shift();
+    _sprayModeActive = mode;
+    _sprayStart = now.getTime();
+  }
+}
+
+// ── runAuto: canonical single implementation ──
+function runAuto() {
+  if (!autoMode) {
+    if (_lastSprayMode !== 'OFF') {
+      SPRINKLERS.forEach(sp=>sp.on=false); renderSprinklers();
+      logSprayChange('OFF',[],'–',0);
+      _lastSprayMode = 'OFF';
+    }
+    return;
+  }
+
+  // ── Humidity Stop Logic ──
+  const currentHum = env.humidity;
+  const humOverLimit = humStopEnabled && currentHum != null && currentHum >= humStopThresh;
+
+  if (humOverLimit) {
+    if (!_humStopped) {
+      SPRINKLERS.forEach(sp=>sp.on=false); renderSprinklers();
+      logSprayChange('OFF',[],'–',0);
+      _lastSprayMode = 'HUM-STOP';
+      _humStopped = true;
+      notify({ type:'water', ico:'💧', title:'หยุดพ่นน้ำ — ความชื้นสูง',
+        msg:`ความชื้น ${currentHum}% ≥ ${humStopThresh}% · ระบบหยุดพ่นอัตโนมัติ`, dur:7000 });
+    }
+    updateHumStopStatus();
+    return;
+  }
+
+  // ── resumed after humidity drop ──
+  if (_humStopped) {
+    _humStopped = false;
+    _lastSprayMode = '';
+    notify({ type:'auto', ico:'🤖', title:'กลับสู่ Auto Mode',
+      msg:`ความชื้นลดลง ${currentHum ?? '--'}% < ${humStopThresh}% · ระบบพ่นน้ำกลับมาทำงาน`, dur:5000 });
+  }
+  updateHumStopStatus();
+
+  const source    = detectDustSource(SENSORS);
+  const sprayMode = sprayControl(source.pm);
+  let zones = [];
+  if (sprayMode==='ALL')   zones=['N','S','E','W','NE','NW','SE','SW'];
+  if (sprayMode==='MULTI') zones=windSprayZone(dirOf(wind.angle));
+  if (sprayMode==='LOCAL') zones=[source.corner];
+  if (sprayMode==='OFF')   { SPRINKLERS.forEach(sp=>sp.on=false); renderSprinklers(); }
+  else activateSprinklers(zones);
+
+  logSprayChange(sprayMode, zones, source.id, source.pm);
+
+  if (sprayMode !== _lastSprayMode) {
+    const modeLabel={ALL:'ทุกหัวพ่น (ALL)',MULTI:'หลายโซน (MULTI)',LOCAL:`จุดเดียว ${source.id}`,OFF:'ปิดทั้งหมด'};
+    notify({ type:'auto', ico:'🤖', title:`Auto: ${modeLabel[sprayMode]}`,
+      msg:`แหล่งฝุ่น ${source.id} · PM ${source.pm.toFixed(1)} µg/m³ · ลม ${dirOf(wind.angle)}`, dur:5000 });
+    _lastSprayMode = sprayMode;
+  }
+  if (Math.abs(source.pm-_lastAlertPM)>5) { checkAlert(source.pm); _lastAlertPM=source.pm; }
+}
+
+// ════════════════════════════════════════════════════════
+//  REPORT UI
+// ════════════════════════════════════════════════════════
+let rmCurrentTab = 'summary';
+
+function closeReport() {
+  document.getElementById('reportModal').classList.remove('open');
+}
+
+function rmTab(tab, btn) {
+  rmCurrentTab = tab;
+  document.querySelectorAll('.rm-tab').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  const body = document.getElementById('rmBody');
+  if (tab==='summary') body.innerHTML = buildSummary();
+  if (tab==='dust')    body.innerHTML = buildDustTable();
+  if (tab==='spray')   body.innerHTML = buildSprayLog();
+  if (tab==='chart')   { body.innerHTML = buildChartHTML(); drawReportChart(); }
+  if (tab==='compare') { body.innerHTML = buildCompareHTML(); drawCompareChart(); }
+}
+
+function openReport() {
+  document.getElementById('reportModal').classList.add('open');
+  const range = dustHistory.length
+    ? `${dustHistory[0].date} ${dustHistory[0].time} – ${dustHistory[dustHistory.length-1].time}`
+    : 'ยังไม่มีข้อมูล';
+  document.getElementById('rmSubtitle').textContent =
+    `TOWER-A · ตลิ่งชัน กทม. · ${range}`;
+  document.getElementById('rmRec').textContent =
+    `ฝุ่น ${dustHistory.length} รายการ · พ่นน้ำ ${sprayLog.length} รายการ`;
+  rmTab(rmCurrentTab, document.querySelector(`.rm-tab.on`));
+}
+
+// ── Summary ──────────────────────────────────────────────
+function buildSummary() {
+  if (!dustHistory.length) return '<div style="text-align:center;color:var(--dim);padding:2rem;font-family:Share Tech Mono,monospace">ยังไม่มีข้อมูลเพียงพอ รอสักครู่...</div>';
+  const pms  = dustHistory.map(r=>r.avg);
+  const avgPM= +(pms.reduce((a,b)=>a+b,0)/pms.length).toFixed(1);
+  const maxPM= +Math.max(...dustHistory.map(r=>r.max)).toFixed(1);
+  const maxRec = dustHistory.find(r=>r.max===maxPM);
+  const sprayOn = sprayLog.filter(r=>r.mode!=='OFF');
+  const totalSpraySec = sprayOn.reduce((a,r)=>a+(r.duration||0),0);
+  const over25 = dustHistory.filter(r=>r.avg>25).length;
+  const pct25  = dustHistory.length ? Math.round(over25/dustHistory.length*100) : 0;
+
+  const sprayCount = { ALL:0, MULTI:0, LOCAL:0 };
+  sprayLog.forEach(r=>{ if(sprayCount[r.mode]!==undefined) sprayCount[r.mode]++; });
+
+  return `
+  <div class="rm-cards">
+    <div class="rm-card">
+      <div class="rmc-lbl">PM2.5 เฉลี่ย</div>
+      <div class="rmc-val" style="color:${col(avgPM)}">${avgPM}</div>
+      <div class="rmc-sub">µg/m³</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">PM2.5 สูงสุด</div>
+      <div class="rmc-val" style="color:${col(maxPM)}">${maxPM}</div>
+      <div class="rmc-sub">${maxRec?maxRec.time:'–'}</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">เกิน 25 µg/m³</div>
+      <div class="rmc-val" style="color:var(--orange)">${pct25}%</div>
+      <div class="rmc-sub">${over25} จาก ${dustHistory.length} รายการ</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">พ่นน้ำรวม</div>
+      <div class="rmc-val" style="color:var(--water)">${Math.round(totalSpraySec/60)}</div>
+      <div class="rmc-sub">นาที (${sprayOn.length} ครั้ง)</div>
+    </div>
+  </div>
+  <div class="rm-cards">
+    <div class="rm-card">
+      <div class="rmc-lbl">โหมด ALL</div>
+      <div class="rmc-val" style="color:#ef4444;font-size:1.4rem">${sprayCount.ALL}</div>
+      <div class="rmc-sub">ครั้ง (PM>75)</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">โหมด MULTI</div>
+      <div class="rmc-val" style="color:#f97316;font-size:1.4rem">${sprayCount.MULTI}</div>
+      <div class="rmc-sub">ครั้ง (PM>50)</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">โหมด LOCAL</div>
+      <div class="rmc-val" style="color:#38b6e8;font-size:1.4rem">${sprayCount.LOCAL}</div>
+      <div class="rmc-sub">ครั้ง (PM>threshold)</div>
+    </div>
+    <div class="rm-card">
+      <div class="rmc-lbl">เซนเซอร์สูงสุดบ่อย</div>
+      <div class="rmc-val" style="color:var(--amber);font-size:1.4rem">${topSensor()}</div>
+      <div class="rmc-sub">แหล่งฝุ่นหลัก</div>
+    </div>
+  </div>
+  <div style="background:var(--ink3);border:1px solid var(--edge);border-radius:8px;padding:.85rem;margin-top:.5rem;">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--dim);margin-bottom:.75rem;">PM2.5 รายเซนเซอร์ (เฉลี่ยทั้งหมด)</div>
+    ${SENSORS.map(s=>{
+      const hist = dustHistory.map(r=>r[`s${SENSORS.indexOf(s)+1}`]);
+      const avg  = hist.length ? +(hist.reduce((a,b)=>a+b,0)/hist.length).toFixed(1) : s.pm.toFixed(1);
+      const pct  = Math.min(avg,100);
+      return `<div style="margin-bottom:.55rem;">
+        <div style="display:flex;justify-content:space-between;font-family:Share Tech Mono,monospace;font-size:.6rem;margin-bottom:.25rem;">
+          <span style="color:var(--text)">${s.id} · ${s.name}</span>
+          <span style="color:${col(avg)}">${avg} µg/m³</span>
+        </div>
+        <div style="height:5px;background:var(--edge2);border-radius:3px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${col(avg)};border-radius:3px;transition:.6s"></div>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function topSensor() {
+  const cnt = {};
+  dustHistory.forEach(r=>{ cnt[r.maxId]=(cnt[r.maxId]||0)+1; });
+  return Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0] || '–';
+}
+
+// ── Dust Table ────────────────────────────────────────────
+function buildDustTable() {
+  if (!dustHistory.length) return '<div style="text-align:center;color:var(--dim);padding:2rem;font-family:Share Tech Mono,monospace">ยังไม่มีข้อมูล</div>';
+  const rows = [...dustHistory].reverse().slice(0,200);
+  return `<table class="rm-table">
+    <thead><tr>
+      <th>เวลา</th><th>S-NW</th><th>S-NE</th><th>S-SE</th><th>S-SW</th>
+      <th>เฉลี่ย</th><th>สูงสุด</th><th>ลม</th><th>โหมด</th>
+    </tr></thead>
+    <tbody>
+    ${rows.map(r=>`<tr>
+      <td>${r.time}</td>
+      <td><span class="pm-chip" style="background:${col(r.s1)}22;color:${col(r.s1)}">${r.s1}</span></td>
+      <td><span class="pm-chip" style="background:${col(r.s2)}22;color:${col(r.s2)}">${r.s2}</span></td>
+      <td><span class="pm-chip" style="background:${col(r.s3)}22;color:${col(r.s3)}">${r.s3}</span></td>
+      <td><span class="pm-chip" style="background:${col(r.s4)}22;color:${col(r.s4)}">${r.s4}</span></td>
+      <td style="color:${col(r.avg)};font-weight:700">${r.avg}</td>
+      <td style="color:${col(r.max)}">${r.max} <span style="color:var(--fog);font-size:.55rem">${r.maxId}</span></td>
+      <td style="color:var(--wind-c)">${r.windDir} ${r.windSpd}</td>
+      <td><span class="spray-mode ${r.sprayMode}" style="font-size:.55rem">${r.sprayMode}</span></td>
+    </tr>`).join('')}
+    </tbody></table>
+    <div style="text-align:center;font-family:Share Tech Mono,monospace;font-size:.58rem;color:var(--dim);padding:.85rem 0">แสดง ${rows.length} รายการล่าสุด จาก ${dustHistory.length} ทั้งหมด</div>`;
+}
+
+// ── Spray Log ─────────────────────────────────────────────
+function buildSprayLog() {
+  if (!sprayLog.length) return '<div style="text-align:center;color:var(--dim);padding:2rem;font-family:Share Tech Mono,monospace">ยังไม่มีข้อมูล</div>';
+  const rows = [...sprayLog].reverse().slice(0,150);
+  const totalWater = sprayLog.reduce((a,r)=>a+(r.waterLiters||0),0).toFixed(1);
+  const activeRows = sprayLog.filter(r=>r.mode!=='OFF'&&r.mode!=='HUM-STOP');
+  const humStopRows = sprayLog.filter(r=>r.mode==='HUM-STOP');
+  return `
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.75rem;">
+    <div style="background:var(--ink3);border:1px solid var(--edge);border-radius:7px;padding:.55rem .7rem;text-align:center;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--dim);">ปริมาณน้ำรวม</div>
+      <div style="font-family:'Rajdhani',sans-serif;font-size:1.5rem;font-weight:700;color:var(--water);">${totalWater}</div>
+      <div style="font-size:.55rem;color:var(--dim);">ลิตร</div>
+    </div>
+    <div style="background:var(--ink3);border:1px solid var(--edge);border-radius:7px;padding:.55rem .7rem;text-align:center;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--dim);">ครั้งที่พ่น</div>
+      <div style="font-family:'Rajdhani',sans-serif;font-size:1.5rem;font-weight:700;color:var(--amber);">${activeRows.length}</div>
+      <div style="font-size:.55rem;color:var(--dim);">activation</div>
+    </div>
+    <div style="background:var(--ink3);border:1px solid rgba(56,182,232,.2);border-radius:7px;padding:.55rem .7rem;text-align:center;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--dim);">หยุดเพราะชื้น</div>
+      <div style="font-family:'Rajdhani',sans-serif;font-size:1.5rem;font-weight:700;color:#818cf8;">${humStopRows.length}</div>
+      <div style="font-size:.55rem;color:var(--dim);">ครั้ง</div>
+    </div>
+  </div>` +
+  rows.map(r=>`
+    <div class="spray-row" style="${r.mode==='HUM-STOP'?'border-left-color:#818cf8;opacity:.7;':''}">
+      <span class="spray-time">${r.time}</span>
+      <span class="spray-mode ${r.mode}" style="${r.mode==='HUM-STOP'?'background:rgba(129,140,248,.15);color:#818cf8;border:1px solid rgba(129,140,248,.3);':''}">
+        ${r.mode==='HUM-STOP'?'💧STOP':r.mode}
+      </span>
+      <div class="spray-detail">
+        ${r.mode!=='HUM-STOP' ? `แหล่ง <b style="color:var(--text)">${r.sourceId}</b> · PM <b style="color:${col(r.sourcePm)}">${r.sourcePm}</b> µg/m³` : '🔴 หยุดพ่น — ความชื้นเกินกำหนด'}
+        ${r.zones?`· โซน <b style="color:var(--water)">${r.zones}</b>`:''}
+        · ลม <span style="color:var(--wind-c)">${r.windDir} ${r.windSpd}m/s</span>
+        ${r.humidity!=null?`· ชื้น <span style="color:#38b6e8">${r.humidity}%</span>`:''}
+        ${r.duration!=null?`· <span style="color:var(--dim)">${r.duration}s</span>`:''}
+        ${r.waterLiters!=null&&r.waterLiters>0?`· <span style="color:var(--water);font-weight:700">💧${r.waterLiters}L</span>`:''}
+      </div>
+    </div>`).join('');
+}
+
+// ── Before/After Compare (modal tab) ──────────────────────
+function buildCompareHTML() {
+  if (dustHistory.length < 4) return '<div style="text-align:center;color:var(--dim);padding:2rem;font-family:Share Tech Mono,monospace">รอข้อมูลเพิ่ม...</div>';
+  const before = dustHistory.filter(r=>r.sprayMode==='OFF');
+  const after  = dustHistory.filter(r=>r.sprayMode!=='OFF'&&r.sprayMode!=='HUM-STOP');
+  const avg    = (arr,k) => arr.length ? +(arr.reduce((s,r)=>s+(+r[k]||0),0)/arr.length).toFixed(1) : 0;
+  const bAvg = avg(before,'avg'), aAvg = avg(after,'avg');
+  const delta = +(bAvg-aAvg).toFixed(1), pct = bAvg>0?Math.round((delta/bAvg)*100):0;
+  const totalWater = sprayLog.reduce((a,r)=>a+(r.waterLiters||0),0).toFixed(1);
+
+  // water per session summary
+  const sessionRows = [...sprayLog].filter(r=>r.mode!=='OFF'&&r.mode!=='HUM-STOP'&&r.waterLiters!=null)
+    .reverse().slice(0,10)
+    .map(r=>`<tr>
+      <td>${r.time}</td>
+      <td><span class="spray-mode ${r.mode}" style="font-size:.52rem;padding:.08rem .3rem">${r.mode}</span></td>
+      <td style="color:${col(r.sourcePm)};font-weight:700">${r.sourcePm}</td>
+      <td style="color:var(--dim)">${r.duration!=null?r.duration+'s':'–'}</td>
+      <td style="color:var(--water);font-weight:700">${r.waterLiters} L</td>
+    </tr>`).join('');
+
+  const colC = v=>v>75?'#ef4444':v>37.5?'#f97316':v>25?'#eab308':v>15?'#22c55e':'#38b6e8';
+  return `
+  <!-- KPI strip -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-bottom:.7rem;">
+    <div class="rm-card"><div class="rmc-lbl">PM ก่อนพ่น</div><div class="rmc-val" style="color:${colC(bAvg)}">${bAvg}</div><div class="rmc-sub">µg/m³ avg</div></div>
+    <div class="rm-card"><div class="rmc-lbl">PM หลังพ่น</div><div class="rmc-val" style="color:${colC(aAvg)}">${aAvg}</div><div class="rmc-sub">µg/m³ avg</div></div>
+    <div class="rm-card"><div class="rmc-lbl">ลดลง Δ</div><div class="rmc-val" style="color:${delta>=0?'#22c55e':'#ef4444'}">${delta>=0?'▼':'▲'}${Math.abs(delta)}</div><div class="rmc-sub">${pct>=0?pct+'% ประสิทธิผล':'เพิ่มขึ้น'}</div></div>
+    <div class="rm-card"><div class="rmc-lbl">น้ำรวมที่ใช้</div><div class="rmc-val" style="color:var(--water)">${totalWater}</div><div class="rmc-sub">ลิตร (ทั้งหมด)</div></div>
+  </div>
+  <!-- Timeline chart -->
+  <div class="rm-chart-wrap" style="margin-bottom:.5rem;">
+    <div class="rm-chart-lbl">📈 PM2.5 Before (🔴) vs After (🟢) — Timeline Overlay (50 จุดล่าสุด)</div>
+    <svg id="cmpChart" width="100%" height="160" viewBox="0 0 700 160" preserveAspectRatio="none"></svg>
+  </div>
+  <!-- Per-sensor bars -->
+  <div class="rm-chart-wrap" style="margin-bottom:.5rem;">
+    <div class="rm-chart-lbl">📊 PM2.5 รายเซนเซอร์ ก่อน vs หลัง</div>
+    <svg id="cmpBars" width="100%" height="110" viewBox="0 0 700 110" preserveAspectRatio="none"></svg>
+  </div>
+  <!-- Water per session table -->
+  <div style="background:var(--ink3);border:1px solid var(--edge);border-radius:8px;padding:.65rem .8rem;">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--dim);margin-bottom:.5rem;">💧 ปริมาณน้ำต่อรอบการพ่น (10 ล่าสุด)</div>
+    <table class="rm-table">
+      <thead><tr><th>เวลา</th><th>โหมด</th><th>PM (µg)</th><th>ระยะเวลา</th><th>น้ำ (L)</th></tr></thead>
+      <tbody>${sessionRows||'<tr><td colspan="5" style="text-align:center;color:var(--dim)">ยังไม่มีข้อมูล</td></tr>'}</tbody>
+    </table>
+  </div>`;
+}
+
+function drawCompareChart() {
+  requestAnimationFrame(()=>{
+    const slice = dustHistory.slice(-50);
+    if (slice.length < 2) return;
+    const W=700, H=160, P={t:18,r:12,b:28,l:42};
+    const iW=W-P.l-P.r, iH=H-P.t-P.b;
+    const vals=slice.map(r=>r.avg);
+    const vMax=Math.max(80,...vals)+5;
+    const tx=i=>P.l+(i/(slice.length-1||1))*iW;
+    const ty=v=>P.t+iH-((v/vMax))*iH;
+
+    // spray event vertical bands
+    let bands='';
+    slice.forEach((r,i)=>{
+      if(r.sprayMode!=='OFF'&&r.sprayMode!=='HUM-STOP'){
+        const x=tx(i), nx=i<slice.length-1?tx(i+1):x+iW/slice.length;
+        bands+=`<rect x="${x.toFixed(1)}" y="${P.t}" width="${(nx-x).toFixed(1)}" height="${iH}" fill="#38b6e8" fill-opacity="0.07"/>`;
+      }
+    });
+
+    const beforePts=slice.map((r,i)=>r.sprayMode==='OFF'?`${i===0?'':''}${tx(i).toFixed(1)},${ty(r.avg).toFixed(1)}`:null).filter(Boolean);
+    // draw separate segments
+    let beforeSegs='', afterSegs='', inSeg=false, segPts=[];
+    slice.forEach((r,i)=>{
+      const isBefore=r.sprayMode==='OFF';
+      if(!inSeg){inSeg=true;segPts=[[i,r.avg]];}
+      else segPts.push([i,r.avg]);
+    });
+    // simple approach: draw colored polyline per point grouping
+    const beforeLine=slice.filter(r=>r.sprayMode==='OFF');
+    const afterLine =slice.filter(r=>r.sprayMode!=='OFF'&&r.sprayMode!=='HUM-STOP');
+
+    const mkLine=(pts,c,w=1.5)=>{
+      if(!pts.length)return '';
+      const idxs=pts.map(r=>slice.indexOf(r));
+      const d=idxs.map((i,j)=>`${j===0?'M':'L'}${tx(i).toFixed(1)},${ty(slice[i].avg).toFixed(1)}`).join(' ');
+      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    };
+
+    // threshold lines
+    const svg1=document.getElementById('cmpChart'); if(!svg1)return;
+    svg1.innerHTML=`
+      <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${P.t+iH}" stroke="#3a4a5a" stroke-width="0.8"/>
+      <line x1="${P.l}" y1="${P.t+iH}" x2="${P.l+iW}" y2="${P.t+iH}" stroke="#3a4a5a" stroke-width="0.8"/>
+      <line x1="${P.l}" y1="${ty(35).toFixed(1)}" x2="${P.l+iW}" y2="${ty(35).toFixed(1)}" stroke="#ef4444" stroke-width="0.7" stroke-dasharray="4,4" opacity=".5"/>
+      <line x1="${P.l}" y1="${ty(25).toFixed(1)}" x2="${P.l+iW}" y2="${ty(25).toFixed(1)}" stroke="#eab308" stroke-width="0.7" stroke-dasharray="4,4" opacity=".5"/>
+      ${bands}
+      ${mkLine(beforeLine,'#ef4444',1.8)}
+      ${mkLine(afterLine,'#22c55e',1.8)}
+      ${[0,25,50,75].filter(v=>v<=vMax).map(v=>`<text x="${P.l-4}" y="${(ty(v)+3).toFixed(1)}" text-anchor="end" font-size="8" font-family="Share Tech Mono" fill="#3a4a5a">${v}</text>`).join('')}
+      ${[0,.5,1].map(f=>{const i=Math.round(f*(slice.length-1));return `<text x="${tx(i).toFixed(1)}" y="${(P.t+iH+12).toFixed(1)}" text-anchor="middle" font-size="8" font-family="Share Tech Mono" fill="#3a4a5a">${slice[i]?.time||''}</text>`;}).join('')}
+      <rect x="${P.l}" y="3" width="8" height="5" fill="#ef4444" rx="1"/><text x="${P.l+11}" y="9" font-size="7.5" font-family="Share Tech Mono" fill="#5a6e80">ก่อนพ่น (OFF)</text>
+      <rect x="${P.l+80}" y="3" width="8" height="5" fill="#22c55e" rx="1"/><text x="${P.l+91}" y="9" font-size="7.5" font-family="Share Tech Mono" fill="#5a6e80">หลังพ่น (Active)</text>
+      <rect x="${P.l+175}" y="3" width="8" height="5" fill="#38b6e8" fill-opacity=".25" rx="1"/><text x="${P.l+186}" y="9" font-size="7.5" font-family="Share Tech Mono" fill="#5a6e80">ช่วงพ่นน้ำ</text>`;
+
+    // Per-sensor grouped bars
+    const svg2=document.getElementById('cmpBars'); if(!svg2)return;
+    const avgFn=(arr,k)=>arr.length?+(arr.reduce((s,r)=>s+(+r[k]||0),0)/arr.length).toFixed(1):0;
+    const before=dustHistory.filter(r=>r.sprayMode==='OFF');
+    const after =dustHistory.filter(r=>r.sprayMode!=='OFF'&&r.sprayMode!=='HUM-STOP');
+    const sensKeys=[{k:'s1',l:'NW',c:'#a78bfa'},{k:'s2',l:'NE',c:'#38b6e8'},{k:'s3',l:'SE',c:'#22c55e'},{k:'s4',l:'SW',c:'#f5a623'}];
+    const bW2=700,bH2=110,bP={t:14,r:10,b:30,l:38};
+    const biW=bW2-bP.l-bP.r,biH=bH2-bP.t-bP.b;
+    const allVb=[...sensKeys.map(s=>avgFn(before,s.k)),...sensKeys.map(s=>avgFn(after,s.k)),35];
+    const vMx=Math.max(60,...allVb)+5;
+    const tyb=v=>bP.t+biH-((v/vMx))*biH;
+    const grpW=biW/sensKeys.length, barW=grpW*.28, gapX=grpW*.05;
+    let barsSVG=`<line x1="${bP.l}" y1="${bP.t}" x2="${bP.l}" y2="${bP.t+biH}" stroke="#3a4a5a" stroke-width="0.7"/>
+      <line x1="${bP.l}" y1="${bP.t+biH}" x2="${bP.l+biW}" y2="${bP.t+biH}" stroke="#3a4a5a" stroke-width="0.7"/>
+      <line x1="${bP.l}" y1="${tyb(25).toFixed(1)}" x2="${bP.l+biW}" y2="${tyb(25).toFixed(1)}" stroke="#eab308" stroke-width="0.6" stroke-dasharray="3,3" opacity=".5"/>`;
+    sensKeys.forEach((s,i)=>{
+      const bv=avgFn(before,s.k), av=avgFn(after,s.k);
+      const cx=bP.l+i*grpW+grpW/2;
+      const bx=cx-barW-gapX/2, ax=cx+gapX/2;
+      const bH3=(bv/vMx)*biH, aH3=(av/vMx)*biH;
+      const dPct=bv>0?Math.round(((bv-av)/bv)*100):0;
+      barsSVG+=`
+        <rect x="${bx.toFixed(1)}" y="${tyb(bv).toFixed(1)}" width="${barW.toFixed(1)}" height="${bH3.toFixed(1)}" fill="#ef4444" fill-opacity="0.65" rx="2"/>
+        <rect x="${ax.toFixed(1)}" y="${tyb(av).toFixed(1)}" width="${barW.toFixed(1)}" height="${aH3.toFixed(1)}" fill="#22c55e" fill-opacity="0.85" rx="2"/>
+        <text x="${(bx+barW/2).toFixed(1)}" y="${(tyb(bv)-2).toFixed(1)}" text-anchor="middle" font-size="6.5" font-family="Share Tech Mono" fill="#ef4444">${bv}</text>
+        <text x="${(ax+barW/2).toFixed(1)}" y="${(tyb(av)-2).toFixed(1)}" text-anchor="middle" font-size="6.5" font-family="Share Tech Mono" fill="#22c55e">${av}</text>
+        <text x="${cx.toFixed(1)}" y="${(bP.t+biH+11).toFixed(1)}" text-anchor="middle" font-size="8" font-family="Share Tech Mono" fill="${s.c}">${s.l}</text>
+        <text x="${cx.toFixed(1)}" y="${(bP.t+biH+22).toFixed(1)}" text-anchor="middle" font-size="7" font-family="Share Tech Mono" fill="${dPct>=0?'#22c55e':'#ef4444'}">${dPct>=0?'▼':'▲'}${Math.abs(dPct)}%</text>`;
+    });
+    barsSVG+=`<rect x="${bP.l}" y="3" width="7" height="5" fill="#ef4444" fill-opacity="0.65" rx="1"/><text x="${bP.l+9}" y="9" font-size="7" font-family="Share Tech Mono" fill="#5a6e80">ก่อน</text>
+      <rect x="${bP.l+42}" y="3" width="7" height="5" fill="#22c55e" fill-opacity="0.85" rx="1"/><text x="${bP.l+51}" y="9" font-size="7" font-family="Share Tech Mono" fill="#5a6e80">หลัง</text>`;
+    svg2.innerHTML=barsSVG;
+  });
+}
+
+// ── Chart ─────────────────────────────────────────────────
+function buildChartHTML() {
+  return `<div class="rm-chart-wrap">
+    <div class="rm-chart-lbl">PM2.5 เฉลี่ยทุก tick (50 จุดล่าสุด)</div>
+    <svg id="rpChart" width="100%" height="140" viewBox="0 0 700 140" preserveAspectRatio="none"></svg>
+  </div>
+  <div class="rm-chart-wrap">
+    <div class="rm-chart-lbl">PM2.5 รายเซนเซอร์ (50 จุดล่าสุด)</div>
+    <svg id="rpChart2" width="100%" height="140" viewBox="0 0 700 140" preserveAspectRatio="none"></svg>
+  </div>`;
+}
+
+function drawReportChart() {
+  requestAnimationFrame(()=>{
+    const slice = dustHistory.slice(-50);
+    if (!slice.length) return;
+    const W=700,H=140;
+
+    // Chart 1: avg PM line
+    const svg1 = document.getElementById('rpChart');
+    if (!svg1) return;
+    drawLineChart(svg1, W, H, [
+      { data:slice.map(r=>r.avg), color:'#f5a623', label:'AVG' }
+    ]);
+
+    // Chart 2: per-sensor
+    const svg2 = document.getElementById('rpChart2');
+    if (!svg2) return;
+    drawLineChart(svg2, W, H, [
+      { data:slice.map(r=>r.s1), color:'#22c55e',  label:'NW' },
+      { data:slice.map(r=>r.s2), color:'#ef4444',  label:'NE' },
+      { data:slice.map(r=>r.s3), color:'#38b6e8',  label:'SE' },
+      { data:slice.map(r=>r.s4), color:'#a78bfa',  label:'SW' },
+    ]);
+  });
+}
+
+function drawLineChart(svgEl, W, H, series) {
+  const allVals = series.flatMap(s=>s.data);
+  const mx = Math.max(...allVals, 35)+5;
+  const N  = series[0].data.length;
+  const tx = i=>(i/(N-1))*W;
+  const ty = v=>H-(v/mx)*(H-14)-7;
+
+  let html = `<defs>`;
+  series.forEach((s,i)=>{
+    const hex=s.color.slice(1);
+    const rgb=[parseInt(hex.substr(0,2),16),parseInt(hex.substr(2,2),16),parseInt(hex.substr(4,2),16)];
+    html+=`<linearGradient id="rg${i}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${s.color}" stop-opacity=".25"/>
+      <stop offset="100%" stop-color="${s.color}" stop-opacity="0"/>
+    </linearGradient>`;
+  });
+  html+=`</defs>`;
+
+  // threshold lines
+  html+=`<line x1="0" y1="${ty(35)}" x2="${W}" y2="${ty(35)}" stroke="#ef4444" stroke-width=".7" stroke-dasharray="4,5" opacity=".4"/>`;
+  html+=`<line x1="0" y1="${ty(12)}" x2="${W}" y2="${ty(12)}" stroke="#22c55e" stroke-width=".7" stroke-dasharray="4,5" opacity=".3"/>`;
+
+  series.forEach((s,i)=>{
+    const pts = s.data.map((v,j)=>`${tx(j)},${ty(v)}`).join(' ');
+    const area = `M${tx(0)},${H} `+s.data.map((v,j)=>`L${tx(j)},${ty(v)}`).join(' ')+` L${W},${H} Z`;
+    html+=`<path d="${area}" fill="url(#rg${i})"/>`;
+    html+=`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="1.5" stroke-linejoin="round" opacity=".9"/>`;
+    // last dot + label
+    const lx=tx(N-1), ly=ty(s.data[N-1]);
+    html+=`<circle cx="${lx}" cy="${ly}" r="3" fill="${s.color}"/>`;
+    html+=`<text x="${lx-4}" y="${ly-6}" fill="${s.color}" font-size="8" font-family="Share Tech Mono" text-anchor="end">${s.label}</text>`;
+  });
+
+  // x-axis time labels (every ~10 points)
+  const tick=Math.max(1,Math.floor(N/6));
+  const slice2 = dustHistory.slice(-N);
+  for(let i=0;i<N;i+=tick){
+    const t=slice2[i]?.time||'';
+    html+=`<text x="${tx(i)}" y="${H+1}" text-anchor="middle" fill="#3a4a5a" font-size="8" font-family="Share Tech Mono">${t}</text>`;
+  }
+  svgEl.innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════
+//  EXPORT
+// ════════════════════════════════════════════════════════
+function exportCSV() {
+  const tab = rmCurrentTab;
+  let csv='', filename='';
+  if (tab==='spray' || tab==='summary') {
+    csv = 'time,date,mode,zones,sourceId,sourcePm,windDir,windSpd,duration_sec\n'
+      + sprayLog.map(r=>[r.time,r.date,r.mode,r.zones,r.sourceId,r.sourcePm,r.windDir,r.windSpd,r.duration??''].join(',')).join('\n');
+    filename='spray_log.csv';
+  } else {
+    csv = 'time,date,S-NW,S-NE,S-SE,S-SW,avg,max,maxId,windDir,windSpd,sprayMode\n'
+      + dustHistory.map(r=>[r.time,r.date,r.s1,r.s2,r.s3,r.s4,r.avg,r.max,r.maxId,r.windDir,r.windSpd,r.sprayMode].join(',')).join('\n');
+    filename='dust_history.csv';
+  }
+  dlFile(csv,'text/csv',filename);
+}
+
+function exportJSON() {
+  const payload = {
+    project:'TOWER-A', site:'ตลิ่งชัน กทม.',
+    exported: new Date().toISOString(),
+    dustHistory, sprayLog,
+  };
+  dlFile(JSON.stringify(payload,null,2),'application/json','site_twin_report.json');
+}
+
+function dlFile(content, mime, filename) {
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:mime}));
+  a.download=filename; a.click();
+  URL.revokeObjectURL(a.href);
+  notify({ type:'info', ico:'⬇️', title:'Export สำเร็จ', msg:filename, dur:3000 });
+}
+
+// ════════════════════════════════════════════════════════
+//  PRINT REPORT — เปิดหน้าต่างใหม่สำหรับปริ้นโดยเฉพาะ
+// ════════════════════════════════════════════════════════
+function printReport() {
+  if (!dustHistory.length && !sprayLog.length) {
+    notify({ type:'warn', ico:'⚠️', title:'ยังไม่มีข้อมูล', msg:'รอให้ระบบบันทึกข้อมูลสักครู่แล้วลองใหม่', dur:4000 });
+    return;
+  }
+  // collect unique dates
+  const allDates = [...new Set(dustHistory.map(r=>r.date))].sort();
+  openDatePicker(allDates);
+}
+
+/* ── DATE PICKER MODAL ───────────────────────────────────── */
+function openDatePicker(allDates) {
+  const existing = document.getElementById('datepicker-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'datepicker-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;';
+
+  const opts = allDates.map(d=>`<label style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:5px;cursor:pointer;font-size:.8rem;border:1px solid var(--edge);margin-bottom:.3rem;background:var(--ink3);">
+    <input type="checkbox" value="${d}" checked style="accent-color:var(--amber);width:14px;height:14px;"> ${d}
+  </label>`).join('');
+
+  overlay.innerHTML = `
+  <div style="background:var(--ink2);border:1px solid var(--edge2);border-radius:12px;padding:1.5rem;width:340px;max-height:80vh;display:flex;flex-direction:column;gap:.85rem;">
+    <div style="font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;color:var(--bright);">🗓️ เลือกวันที่สำหรับรายงาน</div>
+    <div style="font-size:.7rem;color:var(--dim);">เลือกวันที่ต้องการรวมในรายงาน (${allDates.length} วัน)</div>
+    <div style="display:flex;gap:.4rem;">
+      <button onclick="document.querySelectorAll('#datepicker-overlay input').forEach(x=>x.checked=true)"
+        style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.6rem;padding:.28rem;border-radius:5px;border:1px solid var(--edge2);background:rgba(245,166,35,.1);color:var(--amber);cursor:pointer;">เลือกทั้งหมด</button>
+      <button onclick="document.querySelectorAll('#datepicker-overlay input').forEach(x=>x.checked=false)"
+        style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.6rem;padding:.28rem;border-radius:5px;border:1px solid var(--edge2);background:transparent;color:var(--dim);cursor:pointer;">ยกเลิกทั้งหมด</button>
+    </div>
+    <div id="date-list" style="overflow-y:auto;max-height:220px;padding-right:.25rem;">${opts}</div>
+    <div style="display:flex;gap:.5rem;">
+      <button onclick="closeDatePicker()" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.65rem;padding:.4rem;border-radius:6px;border:1px solid var(--edge2);background:transparent;color:var(--dim);cursor:pointer;">ยกเลิก</button>
+      <button onclick="confirmPrint()" style="flex:2;font-family:'Share Tech Mono',monospace;font-size:.65rem;padding:.4rem;border-radius:6px;border:1px solid rgba(245,166,35,.4);background:rgba(245,166,35,.12);color:var(--amber);cursor:pointer;font-weight:700;">🖨 สร้างรายงาน</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e=>{ if(e.target===overlay) closeDatePicker(); });
+}
+
+function closeDatePicker() {
+  const el = document.getElementById('datepicker-overlay');
+  if (el) el.remove();
+}
+
+function confirmPrint() {
+  const checked = [...document.querySelectorAll('#datepicker-overlay input:checked')].map(x=>x.value);
+  if (!checked.length) {
+    alert('กรุณาเลือกวันที่อย่างน้อย 1 วัน'); return;
+  }
+  closeDatePicker();
+  generatePrintWindow(checked);
+}
+
+/* ── SVG LINE CHART for print ────────────────────────────── */
+/* ══════════════════════════════════════════════════════════
+   OUTLIER FILTER — IQR method per sensor per date
+   ข้อมูลที่ถูกกรองออก: นอกช่วง Q1 - 1.5×IQR ถึง Q3 + 1.5×IQR
+   ══════════════════════════════════════════════════════════ */
+function filterOutliers(data, key) {
+  if (data.length < 4) return { clean: data, removed: 0, bounds: null };
+  const vals = data.map(r => r[key]).sort((a,b) => a-b);
+  const q1 = vals[Math.floor(vals.length * 0.25)];
+  const q3 = vals[Math.floor(vals.length * 0.75)];
+  const iqr = q3 - q1;
+  const lo  = q1 - 1.5 * iqr;
+  const hi  = q3 + 1.5 * iqr;
+  const clean   = data.filter(r => r[key] >= lo && r[key] <= hi);
+  const removed = data.length - clean.length;
+  return { clean, removed, bounds: { lo: +lo.toFixed(1), hi: +hi.toFixed(1), q1: +q1.toFixed(1), q3: +q3.toFixed(1) } };
+}
+
+function applyOutlierFilter(filteredDust) {
+  // Filter on avg PM first, then rebuild
+  const { clean, removed, bounds } = filterOutliers(filteredDust, 'avg');
+  return { clean, removed, bounds };
+}
+
+/* ══════════════════════════════════════════════════════════
+   WIND DIRECTION → angle (degrees, meteorological FROM)
+   ══════════════════════════════════════════════════════════ */
+function windDirToAngle(dir) {
+  return { N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315 }[dir] ?? 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   DUST-WIND CORRELATION ANALYSIS
+   สำหรับแต่ละทิศลม → หา avgPM, maxPM, count
+   ══════════════════════════════════════════════════════════ */
+function analyzeWindCorrelation(data) {
+  const buckets = {};
+  data.forEach(r => {
+    const d = r.windDir || 'N';
+    if (!buckets[d]) buckets[d] = { sum:0, max:0, count:0, spds:[] };
+    buckets[d].sum   += r.avg;
+    buckets[d].max    = Math.max(buckets[d].max, r.avg);
+    buckets[d].count++;
+    buckets[d].spds.push(parseFloat(r.windSpd)||0);
+  });
+  return Object.entries(buckets).map(([dir, b]) => ({
+    dir,
+    avg: +(b.sum / b.count).toFixed(1),
+    max: +b.max.toFixed(1),
+    count: b.count,
+    avgSpd: +(b.spds.reduce((a,x)=>a+x,0)/b.spds.length).toFixed(1),
+  })).sort((a,b) => b.avg - a.avg);
+}
+
+/* ══════════════════════════════════════════════════════════
+   SVG WIND ROSE (แสดงค่าฝุ่นเฉลี่ยตามทิศลม)
+   ══════════════════════════════════════════════════════════ */
+function buildWindRoseSVG(corr, maxAvg) {
+  const CX=110, CY=110, R=80;
+  const dirs8 = ['N','NE','E','SE','S','SW','W','NW'];
+  const corrMap = {};
+  corr.forEach(c => corrMap[c.dir] = c);
+  const colFn = v => v>75?'#c0392b':v>35?'#e74c3c':v>25?'#e67e22':v>12?'#f39c12':'#27ae60';
+
+  const petals = dirs8.map((dir, i) => {
+    const c = corrMap[dir];
+    if (!c) return '';
+    const ang   = (windDirToAngle(dir) - 90) * Math.PI / 180;
+    const len   = R * 0.15 + (c.avg / Math.max(maxAvg, 1)) * R * 0.78;
+    const half  = 0.22; // petal half-width in radians
+    const ox    = CX + Math.cos(ang - half) * len * 0.3;
+    const oy    = CY + Math.sin(ang - half) * len * 0.3;
+    const ex    = CX + Math.cos(ang) * len;
+    const ey    = CY + Math.sin(ang) * len;
+    const ox2   = CX + Math.cos(ang + half) * len * 0.3;
+    const oy2   = CY + Math.sin(ang + half) * len * 0.3;
+    return `<path d="M${CX},${CY} Q${ox.toFixed(1)},${oy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} Q${ox2.toFixed(1)},${oy2.toFixed(1)} ${CX},${CY} Z"
+      fill="${colFn(c.avg)}" fill-opacity="0.75" stroke="${colFn(c.avg)}" stroke-width="0.5"/>
+      <text x="${(CX+Math.cos(ang)*(len+10)).toFixed(1)}" y="${(CY+Math.sin(ang)*(len+10)+3).toFixed(1)}"
+        text-anchor="middle" font-size="7" fill="#333" font-weight="600">${c.avg}</text>`;
+  }).join('');
+
+  // circles
+  const circles = [0.25,0.5,0.75,1].map(f =>
+    `<circle cx="${CX}" cy="${CY}" r="${(R*f).toFixed(0)}" fill="none" stroke="#e0e0e8" stroke-width="0.6"/>`
+  ).join('');
+
+  // cardinal labels
+  const labels = dirs8.map((d,i) => {
+    const ang = (windDirToAngle(d) - 90) * Math.PI / 180;
+    return `<text x="${(CX+Math.cos(ang)*(R+16)).toFixed(1)}" y="${(CY+Math.sin(ang)*(R+16)+3).toFixed(1)}"
+      text-anchor="middle" font-size="8" fill="${d==='N'?'#c0392b':'#666'}" font-weight="${d==='N'?'700':'400'}">${d}</text>`;
+  }).join('');
+
+  return `<svg width="220" height="220" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+    ${circles}
+    <line x1="${CX}" y1="${CY-R-5}" x2="${CX}" y2="${CY+R+5}" stroke="#e8e8ee" stroke-width="0.7"/>
+    <line x1="${CX-R-5}" y1="${CY}" x2="${CX+R+5}" y2="${CY}" stroke="#e8e8ee" stroke-width="0.7"/>
+    ${petals}
+    ${labels}
+    <circle cx="${CX}" cy="${CY}" r="3" fill="#1a1a2e"/>
+  </svg>`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   SVG DUAL-AXIS: PM2.5 + Wind Speed overlay
+   ══════════════════════════════════════════════════════════ */
+function buildDualAxisSVG(pts) {
+  const W=680, H=160, PAD={t:22,r:55,b:30,l:45};
+  const iW = W-PAD.l-PAD.r, iH = H-PAD.t-PAD.b;
+
+  const pmVals  = pts.map(r=>r.avg);
+  const spdVals = pts.map(r=>parseFloat(r.windSpd)||0);
+  const pmMax   = Math.max(80,...pmVals)+5;
+  const spdMax  = Math.max(10,...spdVals)+1;
+
+  const tx = i => PAD.l + (i/(pts.length-1||1))*iW;
+  const tyPM  = v => PAD.t + iH - (v/pmMax)*iH;
+  const tySpd = v => PAD.t + iH - (v/spdMax)*iH;
+
+  // arrow markers for wind direction
+  const windArrows = pts.filter((_,i)=>i%Math.max(1,Math.floor(pts.length/20))===0).map((r,_,arr)=>{
+    const i = pts.indexOf(r);
+    const ang = (windDirToAngle(r.windDir||'N') - 90) * Math.PI/180;
+    const cx = tx(i), cy = PAD.t + iH + 8;
+    const len = 5;
+    return `<line x1="${cx}" y1="${cy}" x2="${(cx+Math.cos(ang)*len).toFixed(1)}" y2="${(cy+Math.sin(ang)*len).toFixed(1)}"
+      stroke="#818cf8" stroke-width="1.2"/>
+      <circle cx="${cx}" cy="${cy}" r="1.5" fill="#818cf8"/>`;
+  }).join('');
+
+  // pm area
+  const areaD = pmVals.map((v,i)=>`${i===0?'M':'L'}${tx(i).toFixed(1)},${tyPM(v).toFixed(1)}`).join(' ')
+    +` L${tx(pts.length-1).toFixed(1)},${(PAD.t+iH).toFixed(1)} L${tx(0).toFixed(1)},${(PAD.t+iH).toFixed(1)} Z`;
+  const pmLine = pmVals.map((v,i)=>`${i===0?'M':'L'}${tx(i).toFixed(1)},${tyPM(v).toFixed(1)}`).join(' ');
+  const spdLine= spdVals.map((v,i)=>`${i===0?'M':'L'}${tx(i).toFixed(1)},${tySpd(v).toFixed(1)}`).join(' ');
+
+  const xLbls = [0,.25,.5,.75,1].map(f=>{
+    const i=Math.round(f*(pts.length-1));
+    return `<text x="${tx(i).toFixed(1)}" y="${(PAD.t+iH+13).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#888">${pts[i]?.time||''}</text>`;
+  }).join('');
+
+  const pmYlbls = [0,25,50,75].filter(v=>v<=pmMax).map(v=>
+    `<text x="${PAD.l-5}" y="${(tyPM(v)+3).toFixed(1)}" text-anchor="end" font-size="6.5" fill="#e67e22">${v}</text>`
+  ).join('');
+  const spdYlbls= [0,3,6,9].filter(v=>v<=spdMax).map(v=>
+    `<text x="${W-PAD.r+7}" y="${(tySpd(v)+3).toFixed(1)}" text-anchor="start" font-size="6.5" fill="#818cf8">${v}</text>`
+  ).join('');
+
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+    <defs>
+      <linearGradient id="dg2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e67e22" stop-opacity="0.15"/>
+        <stop offset="100%" stop-color="#e67e22" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <line x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="${PAD.l}" y1="${PAD.t+iH}" x2="${PAD.l+iW}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="${PAD.l+iW}" y1="${PAD.t}" x2="${PAD.l+iW}" y2="${PAD.t+iH}" stroke="#818cf8" stroke-width="0.8" stroke-dasharray="2,3"/>
+    <line x1="${PAD.l}" y1="${tyPM(25).toFixed(1)}" x2="${PAD.l+iW}" y2="${tyPM(25).toFixed(1)}" stroke="#f39c12" stroke-width="0.7" stroke-dasharray="4,3"/>
+    <line x1="${PAD.l}" y1="${tyPM(35).toFixed(1)}" x2="${PAD.l+iW}" y2="${tyPM(35).toFixed(1)}" stroke="#e74c3c" stroke-width="0.7" stroke-dasharray="4,3"/>
+    <path d="${areaD}" fill="url(#dg2)"/>
+    <path d="${pmLine}" fill="none" stroke="#e67e22" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="${spdLine}" fill="none" stroke="#818cf8" stroke-width="1.4" stroke-linejoin="round" stroke-dasharray="5,2"/>
+    ${windArrows}
+    ${xLbls}
+    ${pmYlbls}
+    ${spdYlbls}
+    <text x="${PAD.l-38}" y="${(PAD.t+iH/2+3)}" font-size="7" fill="#e67e22" transform="rotate(-90,${PAD.l-38},${PAD.t+iH/2})">PM2.5 µg/m³</text>
+    <text x="${W-PAD.r+22}" y="${(PAD.t+iH/2+3)}" font-size="7" fill="#818cf8" transform="rotate(90,${W-PAD.r+22},${PAD.t+iH/2})">ลม m/s</text>
+    <rect x="${PAD.l}" y="3" width="8" height="5" fill="#e67e22" fill-opacity="0.7" rx="1"/>
+    <text x="${PAD.l+10}" y="8" font-size="6.5" fill="#555">PM2.5 เฉลี่ย</text>
+    <line x1="${PAD.l+55}" y1="5.5" x2="${PAD.l+65}" y2="5.5" stroke="#818cf8" stroke-width="1.4" stroke-dasharray="4,2"/>
+    <text x="${PAD.l+67}" y="8" font-size="6.5" fill="#555">ความเร็วลม</text>
+    <circle cx="${PAD.l+112}" cy="5.5" r="2" fill="#818cf8"/>
+    <text x="${PAD.l+116}" y="8" font-size="6.5" fill="#555">ทิศลม</text>
+  </svg>`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   BEFORE vs AFTER CONTROL CHART
+   แบ่งข้อมูลเป็น 2 ช่วง: ก่อนพ่นน้ำ (sprayMode=OFF) vs หลังพ่นน้ำ
+   แสดง: bar chart เปรียบเทียบ avg PM ต่อ sensor + กราฟเส้นเทียบ
+   ══════════════════════════════════════════════════════════ */
+function buildBeforeAfterSVG(filteredDust, filteredSpray) {
+  // ── split records into BEFORE (sprayMode OFF) and AFTER (sprayMode != OFF)
+  const before = filteredDust.filter(r => r.sprayMode === 'OFF');
+  const after  = filteredDust.filter(r => r.sprayMode !== 'OFF');
+
+  if (before.length < 2 && after.length < 2) {
+    return '<div style="text-align:center;color:#999;padding:8mm 0;font-size:9pt;">ข้อมูลไม่เพียงพอสำหรับเปรียบเทียบ Before/After</div>';
+  }
+
+  const avg = (arr, key) => arr.length ? +(arr.reduce((s,r)=>s+(+r[key]||0),0)/arr.length).toFixed(1) : 0;
+  const sensors = [
+    { key:'s1', label:'S-NW', color:'#8e44ad' },
+    { key:'s2', label:'S-NE', color:'#2980b9' },
+    { key:'s3', label:'S-SE', color:'#16a085' },
+    { key:'s4', label:'S-SW', color:'#d35400' },
+  ];
+
+  const bAvg  = avg(before, 'avg');
+  const aAvg  = avg(after,  'avg');
+  const bMax  = before.length ? +Math.max(...before.map(r=>r.avg)).toFixed(1) : 0;
+  const aMax  = after.length  ? +Math.max(...after.map(r=>r.avg)).toFixed(1)  : 0;
+  const delta = +(bAvg - aAvg).toFixed(1);
+  const pctChg= bAvg>0 ? Math.round((delta/bAvg)*100) : 0;
+
+  const colFn = v => v>75?'#c0392b':v>35?'#e74c3c':v>25?'#e67e22':v>12?'#f39c12':'#27ae60';
+
+  // ── SECTION 1: Summary KPI strip ──
+  const kpiStrip = `
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:2.5mm;margin-bottom:4mm;">
+    <div style="background:#fff8f0;border:1px solid #fca5a5;border-radius:5px;padding:2.5mm 3mm;text-align:center;">
+      <div style="font-size:7pt;color:#888;margin-bottom:.5mm;">PM เฉลี่ย ก่อนพ่น</div>
+      <div style="font-size:14pt;font-weight:700;color:${colFn(bAvg)};font-family:'Share Tech Mono',monospace;">${bAvg}</div>
+      <div style="font-size:6.5pt;color:#999;">µg/m³ · ${before.length} รายการ</div>
+    </div>
+    <div style="background:#f0f9f4;border:1px solid #6ee7b7;border-radius:5px;padding:2.5mm 3mm;text-align:center;">
+      <div style="font-size:7pt;color:#888;margin-bottom:.5mm;">PM เฉลี่ย หลังพ่น</div>
+      <div style="font-size:14pt;font-weight:700;color:${colFn(aAvg)};font-family:'Share Tech Mono',monospace;">${aAvg}</div>
+      <div style="font-size:6.5pt;color:#999;">µg/m³ · ${after.length} รายการ</div>
+    </div>
+    <div style="background:${delta>=0?'#f0fdf4':'#fef2f2'};border:1px solid ${delta>=0?'#86efac':'#fca5a5'};border-radius:5px;padding:2.5mm 3mm;text-align:center;">
+      <div style="font-size:7pt;color:#888;margin-bottom:.5mm;">ลดลง (Δ)</div>
+      <div style="font-size:14pt;font-weight:700;color:${delta>=0?'#16a34a':'#dc2626'};font-family:'Share Tech Mono',monospace;">${delta>=0?'▼':'▲'}${Math.abs(delta)}</div>
+      <div style="font-size:6.5pt;color:#999;">µg/m³</div>
+    </div>
+    <div style="background:${pctChg>=0?'#f0fdf4':'#fef2f2'};border:1px solid ${pctChg>=0?'#86efac':'#fca5a5'};border-radius:5px;padding:2.5mm 3mm;text-align:center;">
+      <div style="font-size:7pt;color:#888;margin-bottom:.5mm;">ประสิทธิผล</div>
+      <div style="font-size:14pt;font-weight:700;color:${pctChg>=0?'#16a34a':'#dc2626'};font-family:'Share Tech Mono',monospace;">${pctChg>=0?'':'–'}${Math.abs(pctChg)}%</div>
+      <div style="font-size:6.5pt;color:#999;">การลดฝุ่น</div>
+    </div>
+    <div style="background:#f8faff;border:1px solid #bfdbfe;border-radius:5px;padding:2.5mm 3mm;text-align:center;">
+      <div style="font-size:7pt;color:#888;margin-bottom:.5mm;">พ่นน้ำ (ครั้ง)</div>
+      <div style="font-size:14pt;font-weight:700;color:#1d4ed8;font-family:'Share Tech Mono',monospace;">${filteredSpray.filter(r=>r.mode!=='OFF').length}</div>
+      <div style="font-size:6.5pt;color:#999;">activation</div>
+    </div>
+  </div>`;
+
+  // ── SECTION 2: Grouped bar chart per sensor ──
+  const W=680, H=200, PAD={t:28,r:20,b:40,l:45};
+  const iW=W-PAD.l-PAD.r, iH=H-PAD.t-PAD.b;
+  const nSensors=sensors.length;
+  const groupW=iW/nSensors;
+  const barW=groupW*0.3;
+  const gap=groupW*0.05;
+  const allVals=[bMax,...sensors.map(s=>avg(before,s.key)),...sensors.map(s=>avg(after,s.key)),35,25,bMax,aMax];
+  const vMax=Math.max(80,...allVals)+5;
+  const ty=v=>PAD.t+iH-(v/vMax)*iH;
+
+  const yGridLines=[0,25,35,50,75].filter(v=>v<=vMax).map(v=>`
+    <line x1="${PAD.l}" y1="${ty(v).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(v).toFixed(1)}"
+      stroke="${v===35?'#e74c3c':v===25?'#f39c12':'#e8e8f0'}"
+      stroke-width="${v===35||v===25?'0.9':'0.7'}"
+      stroke-dasharray="${v===35||v===25?'4,3':''}"/>
+    <text x="${PAD.l-4}" y="${(ty(v)+3).toFixed(1)}" text-anchor="end" font-size="7" fill="${v===35?'#e74c3c':v===25?'#f39c12':'#aaa'}">${v}</text>
+  `).join('');
+
+  const bars = sensors.map((s,i)=>{
+    const bv = avg(before, s.key);
+    const av = avg(after,  s.key);
+    const cx = PAD.l + i*groupW + groupW/2;
+    const bx = cx - barW - gap/2;
+    const ax = cx + gap/2;
+    const bH = (bv/vMax)*iH;
+    const aH = (av/vMax)*iH;
+    const dv = +(bv-av).toFixed(1);
+    const dPct = bv>0 ? Math.round((dv/bv)*100) : 0;
+    const bColor = colFn(bv);
+    const aColor = colFn(av);
+
+    return `
+      <!-- sensor ${s.label} -->
+      <rect x="${bx.toFixed(1)}" y="${ty(bv).toFixed(1)}" width="${barW.toFixed(1)}" height="${bH.toFixed(1)}"
+        fill="${bColor}" fill-opacity="0.75" rx="2"/>
+      <rect x="${ax.toFixed(1)}" y="${ty(av).toFixed(1)}" width="${barW.toFixed(1)}" height="${aH.toFixed(1)}"
+        fill="${aColor}" fill-opacity="0.95" rx="2"/>
+      <text x="${(bx+barW/2).toFixed(1)}" y="${(ty(bv)-2).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="${bColor}" font-weight="700">${bv}</text>
+      <text x="${(ax+barW/2).toFixed(1)}" y="${(ty(av)-2).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="${aColor}" font-weight="700">${av}</text>
+      <text x="${cx.toFixed(1)}" y="${(PAD.t+iH+12).toFixed(1)}" text-anchor="middle" font-size="8" fill="${s.color}" font-weight="700">${s.label}</text>
+      <text x="${cx.toFixed(1)}" y="${(PAD.t+iH+22).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="${dPct>=0?'#16a34a':'#dc2626'}">${dPct>=0?'▼':'▲'}${Math.abs(dPct)}%</text>
+      <!-- connector line -->
+      <line x1="${(bx+barW/2).toFixed(1)}" y1="${ty(bv).toFixed(1)}" x2="${(ax+barW/2).toFixed(1)}" y2="${ty(av).toFixed(1)}"
+        stroke="${dPct>=0?'#16a34a':'#dc2626'}" stroke-width="0.8" stroke-dasharray="2,2"/>
+    `;
+  }).join('');
+
+  // avg lines across all sensors
+  const avgBeforeLine = `<line x1="${PAD.l}" y1="${ty(bAvg).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(bAvg).toFixed(1)}" stroke="#e74c3c" stroke-width="1.2" stroke-dasharray="6,3"/>
+    <text x="${PAD.l+iW+2}" y="${(ty(bAvg)+3).toFixed(1)}" font-size="6.5" fill="#e74c3c">Avg Before ${bAvg}</text>`;
+  const avgAfterLine  = `<line x1="${PAD.l}" y1="${ty(aAvg).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(aAvg).toFixed(1)}" stroke="#16a34a" stroke-width="1.2" stroke-dasharray="6,3"/>
+    <text x="${PAD.l+iW+2}" y="${(ty(aAvg)+3).toFixed(1)}" font-size="6.5" fill="#16a34a">Avg After ${aAvg}</text>`;
+
+  const barSVG = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+    <line x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="${PAD.l}" y1="${PAD.t+iH}" x2="${PAD.l+iW}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    ${yGridLines}
+    ${avgBeforeLine}
+    ${avgAfterLine}
+    ${bars}
+    <!-- legend -->
+    <rect x="${PAD.l}" y="6" width="10" height="8" fill="#e74c3c" fill-opacity="0.75" rx="1.5"/>
+    <text x="${PAD.l+13}" y="13" font-size="7.5" fill="#555">ก่อนพ่นน้ำ (Before)</text>
+    <rect x="${PAD.l+95}" y="6" width="10" height="8" fill="#16a34a" fill-opacity="0.95" rx="1.5"/>
+    <text x="${PAD.l+108}" y="13" font-size="7.5" fill="#555">หลังพ่นน้ำ (After)</text>
+    <text x="${PAD.l-35}" y="${PAD.t+iH/2}" font-size="7" fill="#888" transform="rotate(-90,${PAD.l-35},${PAD.t+iH/2})">PM2.5 µg/m³</text>
+  </svg>`;
+
+  // ── SECTION 3: Timeline line chart — before (red) vs after (green) overlaid ──
+  const W2=680, H2=150, P2={t:18,r:20,b:28,l:45};
+  const iW2=W2-P2.l-P2.r, iH2=H2-P2.t-P2.b;
+
+  // sample both arrays independently
+  const stepB = Math.max(1, Math.floor(before.length/80));
+  const stepA = Math.max(1, Math.floor(after.length/80));
+  const ptsBefore = before.filter((_,i)=>i%stepB===0);
+  const ptsAfter  = after.filter((_,i)=>i%stepA===0);
+
+  const allTimeVals=[...(ptsBefore.map(r=>r.avg)), ...(ptsAfter.map(r=>r.avg)), 35, 25];
+  const vMax2=Math.max(80,...allTimeVals)+5;
+  const ty2=v=>P2.t+iH2-(v/vMax2)*iH2;
+
+  const buildLine=(pts, colorStroke, opacity='1')=>{
+    if(!pts.length) return '';
+    const txN = i => P2.l + (i/(pts.length-1||1))*iW2;
+    const area=pts.map((r,i)=>`${i===0?'M':'L'}${txN(i).toFixed(1)},${ty2(r.avg).toFixed(1)}`).join(' ')
+      +` L${txN(pts.length-1).toFixed(1)},${(P2.t+iH2).toFixed(1)} L${txN(0).toFixed(1)},${(P2.t+iH2).toFixed(1)} Z`;
+    const line=pts.map((r,i)=>`${i===0?'M':'L'}${txN(i).toFixed(1)},${ty2(r.avg).toFixed(1)}`).join(' ');
+    return `<path d="${area}" fill="${colorStroke}" fill-opacity="0.08"/>
+      <path d="${line}" fill="none" stroke="${colorStroke}" stroke-width="1.6" stroke-opacity="${opacity}" stroke-linejoin="round"/>`;
+  };
+
+  const xLbl2=[0,.5,1].map(f=>{
+    const iBefore=Math.round(f*(ptsBefore.length-1||0));
+    return ptsBefore[iBefore] ? `<text x="${(P2.l+(f)*iW2).toFixed(1)}" y="${(P2.t+iH2+12).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#bbb">${ptsBefore[iBefore].time||''}</text>` : '';
+  }).join('');
+  const yLbl2=[0,25,35,50].filter(v=>v<=vMax2).map(v=>
+    `<text x="${P2.l-4}" y="${(ty2(v)+3).toFixed(1)}" text-anchor="end" font-size="6.5" fill="#bbb">${v}</text>`
+  ).join('');
+
+  const timelineSVG = `<svg width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+    <line x1="${P2.l}" y1="${P2.t}" x2="${P2.l}" y2="${P2.t+iH2}" stroke="#ddd" stroke-width="0.8"/>
+    <line x1="${P2.l}" y1="${P2.t+iH2}" x2="${P2.l+iW2}" y2="${P2.t+iH2}" stroke="#ddd" stroke-width="0.8"/>
+    <line x1="${P2.l}" y1="${ty2(35).toFixed(1)}" x2="${P2.l+iW2}" y2="${ty2(35).toFixed(1)}" stroke="#e74c3c" stroke-width="0.8" stroke-dasharray="4,3"/>
+    <line x1="${P2.l}" y1="${ty2(25).toFixed(1)}" x2="${P2.l+iW2}" y2="${ty2(25).toFixed(1)}" stroke="#f39c12" stroke-width="0.8" stroke-dasharray="4,3"/>
+    ${buildLine(ptsBefore,'#e74c3c')}
+    ${buildLine(ptsAfter,'#16a34a')}
+    ${xLbl2}${yLbl2}
+    <text x="${P2.l-35}" y="${P2.t+iH2/2}" font-size="7" fill="#aaa" transform="rotate(-90,${P2.l-35},${P2.t+iH2/2})">µg/m³</text>
+    <rect x="${P2.l}" y="4" width="10" height="6" fill="#e74c3c" rx="1" fill-opacity="0.8"/>
+    <text x="${P2.l+13}" y="10" font-size="6.5" fill="#666">ช่วงก่อนพ่น (${ptsBefore.length} pts)</text>
+    <rect x="${P2.l+100}" y="4" width="10" height="6" fill="#16a34a" rx="1" fill-opacity="0.8"/>
+    <text x="${P2.l+113}" y="10" font-size="6.5" fill="#666">ช่วงหลังพ่น (${ptsAfter.length} pts)</text>
+    <text x="${P2.l+iW2-2}" y="${(ty2(35)+3).toFixed(1)}" text-anchor="end" font-size="6" fill="#e74c3c">35</text>
+    <text x="${P2.l+iW2-2}" y="${(ty2(25)+3).toFixed(1)}" text-anchor="end" font-size="6" fill="#f39c12">25</text>
+  </svg>`;
+
+  // ── SECTION 4: Temperature & Humidity overlay timeline ──
+  const hasEnv = filteredDust.some(r => r.temp != null || r.humidity != null);
+  const stepE = Math.max(1, Math.floor(filteredDust.length / 100));
+  const envPts = filteredDust.filter((_,i) => i % stepE === 0);
+
+  const envSVG = (() => {
+    if (!hasEnv) return '';
+    const We=680, He=160, Pe={t:22,r:60,b:32,l:45};
+    const iWe=We-Pe.l-Pe.r, iHe=He-Pe.t-Pe.b;
+    const tVals = envPts.map(r=>r.temp).filter(v=>v!=null);
+    const hVals = envPts.map(r=>r.humidity).filter(v=>v!=null);
+    if (!tVals.length && !hVals.length) return '';
+    const tMin=Math.min(20,...tVals), tMax=Math.max(45,...tVals)+2;
+    const hMin=0, hMax=100;
+    const txE = (i, total) => Pe.l + (i/(total-1||1))*iWe;
+    const tyT = v => Pe.t + iHe - ((v-tMin)/(tMax-tMin))*iHe;
+    const tyH = v => Pe.t + iHe - (v/hMax)*iHe;
+
+    // humidity fill band
+    const hPts = envPts.filter(r=>r.humidity!=null);
+    const tPts = envPts.filter(r=>r.temp!=null);
+    const hLine = hPts.map((r,i)=>`${i===0?'M':'L'}${txE(i,hPts.length).toFixed(1)},${tyH(r.humidity).toFixed(1)}`).join(' ');
+    const hArea = hLine + ` L${txE(hPts.length-1,hPts.length).toFixed(1)},${(Pe.t+iHe).toFixed(1)} L${txE(0,hPts.length).toFixed(1)},${(Pe.t+iHe).toFixed(1)} Z`;
+    const tLine = tPts.map((r,i)=>`${i===0?'M':'L'}${txE(i,tPts.length).toFixed(1)},${tyT(r.temp).toFixed(1)}`).join(' ');
+
+    // spray event markers (vertical bands)
+    const sprayBands = (() => {
+      let bands = '';
+      let inSpray = false, bx = 0;
+      envPts.forEach((r,i) => {
+        const x = txE(i, envPts.length);
+        if (!inSpray && r.sprayMode !== 'OFF') { inSpray=true; bx=x; }
+        else if (inSpray && r.sprayMode === 'OFF') {
+          bands += `<rect x="${bx.toFixed(1)}" y="${Pe.t}" width="${(x-bx).toFixed(1)}" height="${iHe}" fill="#38b6e8" fill-opacity="0.08"/>`;
+          inSpray=false;
+        }
+      });
+      return bands;
+    })();
+
+    // x labels
+    const xLblsE = [0,.25,.5,.75,1].map(f=>{
+      const i=Math.round(f*(envPts.length-1));
+      return `<text x="${txE(i,envPts.length).toFixed(1)}" y="${(Pe.t+iHe+13).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#888">${envPts[i]?.time||''}</text>`;
+    }).join('');
+
+    // y labels temperature (left)
+    const tYlbls = [tMin,tMin+(tMax-tMin)*.5,tMax-2].map(v=>
+      `<text x="${Pe.l-4}" y="${(tyT(v)+3).toFixed(1)}" text-anchor="end" font-size="6.5" fill="#e67e22">${v.toFixed(0)}°</text>`
+    ).join('');
+
+    // y labels humidity (right)
+    const hYlbls = [0,25,50,75,100].map(v=>
+      `<text x="${We-Pe.r+4}" y="${(tyH(v)+3).toFixed(1)}" text-anchor="start" font-size="6.5" fill="#2980b9">${v}%</text>`
+    ).join('');
+
+    return `
+<div style="border:1px solid #e0e0ee;border-radius:6px;padding:4mm;background:#fafafe;margin-top:4mm;">
+  <div style="font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2.5mm;">🌡️ อุณหภูมิ &amp; ความชื้นตามเวลา — Overlay กับช่วงพ่นน้ำ</div>
+  <svg width="${We}" height="${He}" viewBox="0 0 ${We} ${He}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+    <defs>
+      <linearGradient id="hg2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2980b9" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#2980b9" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <!-- axes -->
+    <line x1="${Pe.l}" y1="${Pe.t}" x2="${Pe.l}" y2="${Pe.t+iHe}" stroke="#e67e22" stroke-width="0.9"/>
+    <line x1="${Pe.l+iWe}" y1="${Pe.t}" x2="${Pe.l+iWe}" y2="${Pe.t+iHe}" stroke="#2980b9" stroke-width="0.9" stroke-dasharray="3,2"/>
+    <line x1="${Pe.l}" y1="${Pe.t+iHe}" x2="${Pe.l+iWe}" y2="${Pe.t+iHe}" stroke="#ccc" stroke-width="0.8"/>
+    <!-- spray bands (light blue) -->
+    ${sprayBands}
+    <!-- humidity area + line -->
+    <path d="${hArea}" fill="url(#hg2)"/>
+    <path d="${hLine}" fill="none" stroke="#2980b9" stroke-width="1.5" stroke-linejoin="round" opacity="0.85"/>
+    <!-- temperature line -->
+    <path d="${tLine}" fill="none" stroke="#e67e22" stroke-width="2" stroke-linejoin="round"/>
+    <!-- grid -->
+    <line x1="${Pe.l}" y1="${tyT(35).toFixed(1)}" x2="${Pe.l+iWe}" y2="${tyT(35).toFixed(1)}" stroke="#f97316" stroke-width="0.5" stroke-dasharray="4,4" opacity="0.5"/>
+    <!-- labels -->
+    ${xLblsE}
+    ${tYlbls}
+    ${hYlbls}
+    <text x="${Pe.l-38}" y="${Pe.t+iHe/2}" font-size="7" fill="#e67e22" transform="rotate(-90,${Pe.l-38},${Pe.t+iHe/2})">อุณหภูมิ (°C)</text>
+    <text x="${We-Pe.r+28}" y="${Pe.t+iHe/2}" font-size="7" fill="#2980b9" transform="rotate(90,${We-Pe.r+28},${Pe.t+iHe/2})">ความชื้น (%)</text>
+    <!-- legend -->
+    <rect x="${Pe.l}" y="4" width="10" height="6" fill="#e67e22" rx="1" fill-opacity="0.85"/>
+    <text x="${Pe.l+13}" y="10" font-size="6.5" fill="#555">อุณหภูมิ (°C)</text>
+    <rect x="${Pe.l+80}" y="4" width="10" height="6" fill="#2980b9" rx="1" fill-opacity="0.65"/>
+    <text x="${Pe.l+93}" y="10" font-size="6.5" fill="#555">ความชื้น (%)</text>
+    <rect x="${Pe.l+160}" y="4" width="10" height="6" fill="#38b6e8" rx="1" fill-opacity="0.3"/>
+    <text x="${Pe.l+173}" y="10" font-size="6.5" fill="#555">ช่วงพ่นน้ำ</text>
+  </svg>
+  <div style="font-size:6.5pt;color:#999;margin-top:1.5mm;">เส้นส้ม = อุณหภูมิ (แกนซ้าย °C) · เส้นน้ำเงิน = ความชื้น (แกนขวา %) · แถบฟ้า = ช่วงที่ระบบพ่นน้ำทำงาน</div>
+</div>`;
+  })();
+
+  return `
+${kpiStrip}
+<div style="border:1px solid #e0e0ee;border-radius:6px;padding:4mm;background:#fafafe;margin-bottom:4mm;">
+  <div style="font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2.5mm;">📊 PM2.5 เฉลี่ยต่อเซนเซอร์ — ก่อน vs หลังเปิดระบบพ่นน้ำ</div>
+  ${barSVG}
+  <div style="font-size:6.5pt;color:#999;margin-top:1.5mm;">แท่งซ้าย (จาง) = ก่อนพ่นน้ำ · แท่งขวา (เข้ม) = หลังพ่นน้ำ · เส้นเชื่อม = ทิศทางการเปลี่ยนแปลง · % ใต้แท่ง = ประสิทธิผลของระบบ</div>
+</div>
+<div style="border:1px solid #e0e0ee;border-radius:6px;padding:4mm;background:#fafafe;">
+  <div style="font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2.5mm;">📈 กราฟเทียบค่าฝุ่นช่วงก่อน vs หลังพ่นน้ำ (Timeline Overlay)</div>
+  ${timelineSVG}
+  <div style="font-size:6.5pt;color:#999;margin-top:1.5mm;">เส้นแดง = ช่วงที่ระบบพ่นน้ำปิด (Baseline) · เส้นเขียว = ช่วงที่ระบบพ่นน้ำทำงาน · เส้นประ = เกณฑ์มาตรฐาน</div>
+</div>
+${envSVG}`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MAIN CHART BUILDER  (replaces old buildPrintChart)
+   ══════════════════════════════════════════════════════════ */
+function buildPrintChart(filteredDust) {
+  if (filteredDust.length < 2) return '<div style="text-align:center;color:#999;padding:12mm 0;font-size:9pt;">ข้อมูลไม่เพียงพอสำหรับกราฟ</div>';
+
+  // ── 1. Outlier filter
+  const { clean, removed, bounds } = applyOutlierFilter(filteredDust);
+  const useData = clean.length >= 2 ? clean : filteredDust;
+
+  // ── 2. Sample to max 120 pts for clarity
+  const step = Math.max(1, Math.floor(useData.length / 120));
+  const pts   = useData.filter((_,i)=>i%step===0);
+
+  // ── 3. PM line chart (existing)
+  const W=680, H=180, PAD={t:20,r:12,b:30,l:45};
+  const iW=W-PAD.l-PAD.r, iH=H-PAD.t-PAD.b;
+  const vals={s1:pts.map(r=>r.s1),s2:pts.map(r=>r.s2),s3:pts.map(r=>r.s3),s4:pts.map(r=>r.s4),avg:pts.map(r=>r.avg)};
+  const allV=Object.values(vals).flat();
+  const vMax=Math.max(80,...allV)+5;
+  const tx=i=>PAD.l+(i/(pts.length-1||1))*iW;
+  const ty=v=>PAD.t+iH-((v/vMax))*iH;
+  const poly=(arr,color,w=1.2,dash='')=>{
+    const d=arr.map((v,i)=>`${i===0?'M':'L'}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(' ');
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linejoin="round"/>`;
+  };
+  const areaD=vals.avg.map((v,i)=>`${i===0?'M':'L'}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(' ')
+    +` L${tx(pts.length-1).toFixed(1)},${(PAD.t+iH).toFixed(1)} L${tx(0).toFixed(1)},${(PAD.t+iH).toFixed(1)} Z`;
+  const xLbls=[0,.25,.5,.75,1].map(f=>{const i=Math.round(f*(pts.length-1));return `<text x="${tx(i).toFixed(1)}" y="${(PAD.t+iH+14).toFixed(1)}" text-anchor="middle" font-size="7" fill="#888">${pts[i]?.time||''}</text>`;}).join('');
+  const yLbls=[0,25,50,75,100].filter(v=>v<=vMax).map(v=>`<text x="${PAD.l-5}" y="${(ty(v)+3).toFixed(1)}" text-anchor="end" font-size="7" fill="#888">${v}</text>`).join('');
+  const gridY=[25,50,75].filter(v=>v<=vMax).map(v=>`<line x1="${PAD.l}" y1="${ty(v).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(v).toFixed(1)}" stroke="#eee" stroke-width="0.8"/>`).join('');
+
+  const pmSVG = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">
+    <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e67e22" stop-opacity="0.18"/><stop offset="100%" stop-color="#e67e22" stop-opacity="0"/></linearGradient></defs>
+    <line x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="${PAD.l}" y1="${PAD.t+iH}" x2="${PAD.l+iW}" y2="${PAD.t+iH}" stroke="#ccc" stroke-width="0.8"/>
+    ${gridY}
+    <line x1="${PAD.l}" y1="${ty(25).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(25).toFixed(1)}" stroke="#f39c12" stroke-width="0.8" stroke-dasharray="4,3"/>
+    <text x="${PAD.l+iW+2}" y="${(ty(25)+3).toFixed(1)}" font-size="6.5" fill="#f39c12">25</text>
+    <line x1="${PAD.l}" y1="${ty(35).toFixed(1)}" x2="${PAD.l+iW}" y2="${ty(35).toFixed(1)}" stroke="#e74c3c" stroke-width="0.8" stroke-dasharray="4,3"/>
+    <text x="${PAD.l+iW+2}" y="${(ty(35)+3).toFixed(1)}" font-size="6.5" fill="#e74c3c">35</text>
+    <path d="${areaD}" fill="url(#ag)"/>
+    ${poly(vals.s1,'#8e44ad',1,'3,2')}${poly(vals.s2,'#2980b9',1,'3,2')}${poly(vals.s3,'#16a085',1,'3,2')}${poly(vals.s4,'#d35400',1,'3,2')}
+    ${poly(vals.avg,'#e67e22',2)}
+    ${xLbls}${yLbls}
+    <rect x="${PAD.l}" y="2" width="8" height="5" fill="#e67e22" rx="1"/>
+    <text x="${PAD.l+10}" y="7.5" font-size="6.5" fill="#555">เฉลี่ย</text>
+    <line x1="${PAD.l+40}" y1="4.5" x2="${PAD.l+50}" y2="4.5" stroke="#8e44ad" stroke-width="1" stroke-dasharray="3,2"/><text x="${PAD.l+52}" y="7.5" font-size="6.5" fill="#555">S-NW</text>
+    <line x1="${PAD.l+75}" y1="4.5" x2="${PAD.l+85}" y2="4.5" stroke="#2980b9" stroke-width="1" stroke-dasharray="3,2"/><text x="${PAD.l+87}" y="7.5" font-size="6.5" fill="#555">S-NE</text>
+    <line x1="${PAD.l+110}" y1="4.5" x2="${PAD.l+120}" y2="4.5" stroke="#16a085" stroke-width="1" stroke-dasharray="3,2"/><text x="${PAD.l+122}" y="7.5" font-size="6.5" fill="#555">S-SE</text>
+    <line x1="${PAD.l+145}" y1="4.5" x2="${PAD.l+155}" y2="4.5" stroke="#d35400" stroke-width="1" stroke-dasharray="3,2"/><text x="${PAD.l+157}" y="7.5" font-size="6.5" fill="#555">S-SW</text>
+    <text x="${PAD.l-35}" y="${PAD.t+iH/2}" font-size="7" fill="#888" transform="rotate(-90,${PAD.l-35},${PAD.t+iH/2})">µg/m³</text>
+  </svg>`;
+
+  // ── 4. Wind correlation analysis
+  const corr   = analyzeWindCorrelation(useData);
+  const maxAvg = Math.max(...corr.map(c=>c.avg), 1);
+  const roseSVG = buildWindRoseSVG(corr, maxAvg);
+  const dualSVG = buildDualAxisSVG(pts);
+
+  // ── 5. Outlier summary table
+  const outlierRows = filteredDust
+    .filter(r => bounds && (r.avg < bounds.lo || r.avg > bounds.hi))
+    .slice(0,20)
+    .map(r => `<tr><td>${r.date}</td><td>${r.time}</td><td style="color:#c0392b;font-weight:700">${r.avg}</td><td>${r.windDir}</td><td>นอกช่วง [${bounds.lo}–${bounds.hi}]</td></tr>`)
+    .join('') || '<tr><td colspan="5" style="text-align:center;color:#27ae60;">ไม่พบค่าผิดปกติ</td></tr>';
+
+  // ── 6. Correlation table
+  const corrRows = corr.map(c => {
+    const colFn = v => v>75?'#c0392b':v>35?'#e74c3c':v>25?'#e67e22':v>12?'#f39c12':'#27ae60';
+    return `<tr>
+      <td style="font-weight:700">${c.dir}</td>
+      <td style="color:${colFn(c.avg)};font-weight:700">${c.avg}</td>
+      <td style="color:${colFn(c.max)}">${c.max}</td>
+      <td>${c.avgSpd}</td>
+      <td>${c.count}</td>
+      <td>${c.avg > 35 ? '⚠️ ความสัมพันธ์สูง' : c.avg > 25 ? '⚡ ปานกลาง' : '✅ ต่ำ'}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+<!-- ── SECTION A: PM2.5 line chart ── -->
+<div style="margin-bottom:3mm;">
+  ${pmSVG}
+  <div style="font-size:6.5pt;color:#999;margin-top:1.5mm;">
+    ใช้ข้อมูล <b style="color:#27ae60">${useData.length}</b> จาก ${filteredDust.length} รายการ
+    ${removed>0?`· <b style="color:#c0392b">กรอง Outlier ออก ${removed} รายการ</b> (IQR method: Q1=${bounds?.q1}, Q3=${bounds?.q3}, ช่วงยอมรับ [${bounds?.lo}–${bounds?.hi}] µg/m³)`:'· <span style="color:#27ae60">ไม่พบค่าผิดปกติ</span>'}
+  </div>
+</div>
+
+<!-- ── SECTION B: Dual-axis PM + Wind Speed ── -->
+<div style="margin-top:5mm;border:1px solid #e0e0ee;border-radius:6px;padding:4mm;background:#fafafe;">
+  <div style="font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2mm;">📈 PM2.5 เทียบกับความเร็วลม (Dual-axis)</div>
+  ${dualSVG}
+  <div style="font-size:6.5pt;color:#999;margin-top:1.5mm;">เส้นส้ม = PM2.5 (แกนซ้าย) · เส้นม่วงประ = ความเร็วลม m/s (แกนขวา) · ลูกศรเล็ก = ทิศทางลม</div>
+</div>
+
+<!-- ── SECTION C: Wind Rose + Correlation table ── -->
+<div style="margin-top:5mm;display:grid;grid-template-columns:220px 1fr;gap:5mm;align-items:start;">
+  <div style="border:1px solid #e0e0ee;border-radius:6px;padding:3mm;background:#fafafe;">
+    <div style="font-size:8pt;font-weight:700;color:#1a1a2e;margin-bottom:1.5mm;">🌹 Wind Rose</div>
+    <div style="font-size:6.5pt;color:#888;margin-bottom:2mm;">ขนาดกลีบ = PM2.5 เฉลี่ยเมื่อลมพัดจากทิศนั้น</div>
+    ${roseSVG}
+  </div>
+  <div>
+    <div style="font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2mm;">🔍 ความสัมพันธ์ทิศลม × ค่าฝุ่น</div>
+    <table style="width:100%;border-collapse:collapse;font-size:7.5pt;">
+      <thead><tr style="background:#1a1a2e;color:#fff;">
+        <th style="padding:2mm 2.5mm;text-align:left;">ทิศลม</th>
+        <th style="padding:2mm 2.5mm;text-align:left;">PM เฉลี่ย</th>
+        <th style="padding:2mm 2.5mm;text-align:left;">PM สูงสุด</th>
+        <th style="padding:2mm 2.5mm;text-align:left;">ลมเฉลี่ย</th>
+        <th style="padding:2mm 2.5mm;text-align:left;">จำนวน</th>
+        <th style="padding:2mm 2.5mm;text-align:left;">ความสัมพันธ์</th>
+      </tr></thead>
+      <tbody>${corrRows}</tbody>
+    </table>
+    <div style="margin-top:3mm;background:#fff8e7;border:1px solid #f5c842;border-radius:4px;padding:2.5mm 3.5mm;font-size:7.5pt;color:#555;line-height:1.6;">
+      <b style="color:#b7950b;">💡 การแปลผล:</b> ทิศลมที่มีค่า PM2.5 เฉลี่ยสูง = มีแนวโน้มว่าแหล่งกำเนิดฝุ่นอยู่ <b>ต้นลม</b> ในทิศนั้น
+      ควรตรวจสอบกิจกรรมก่อสร้างหรือแหล่งกำเนิดภายนอกด้าน ${corr[0]?.dir||'–'} ก่อนเป็นลำดับแรก
+    </div>
+  </div>
+</div>
+
+<!-- ── SECTION D: Outlier table ── -->
+<div style="margin-top:5mm;border:1px solid #fca5a5;border-radius:6px;padding:3.5mm 4mm;background:#fff8f8;">
+  <div style="font-size:8.5pt;font-weight:700;color:#b91c1c;margin-bottom:2mm;">⚠️ รายการค่าผิดปกติที่ถูกกรองออก (Outliers — IQR Method)</div>
+  <table style="width:100%;border-collapse:collapse;font-size:7.5pt;">
+    <thead><tr style="background:#b91c1c;color:#fff;">
+      <th style="padding:1.8mm 2.5mm;text-align:left;">วันที่</th><th style="padding:1.8mm 2.5mm;text-align:left;">เวลา</th>
+      <th style="padding:1.8mm 2.5mm;text-align:left;">PM เฉลี่ย</th><th style="padding:1.8mm 2.5mm;text-align:left;">ทิศลม</th>
+      <th style="padding:1.8mm 2.5mm;text-align:left;">หมายเหตุ</th>
+    </tr></thead>
+    <tbody>${outlierRows}</tbody>
+  </table>
+  <div style="font-size:6.5pt;color:#888;margin-top:1.5mm;">แสดงสูงสุด 20 รายการ · ค่าเหล่านี้ถูกนำออกจากกราฟและการวิเคราะห์ด้านบน แต่ยังคงอยู่ในตารางประวัติฝุ่น</div>
+</div>`;
+}
+
+
+/* ── GENERATE PRINT WINDOW ───────────────────────────────── */
+function generatePrintWindow(selectedDates) {
+  const colFn = v => v>75?'#c0392b':v>35?'#e74c3c':v>25?'#e67e22':v>12?'#f39c12':'#27ae60';
+  const lvFn  = v => v>75?'วิกฤต':v>35?'อันตราย':v>25?'เริ่มมีผล':v>12?'ปานกลาง':'ดี';
+
+  const dateSet = new Set(selectedDates);
+  const filteredDust  = dustHistory.filter(r => dateSet.has(r.date));
+  const filteredSpray = sprayLog.filter(r => dateSet.has(r.date));
+
+  if (!filteredDust.length) {
+    notify({ type:'warn', ico:'⚠️', title:'ไม่พบข้อมูล', msg:'ไม่มีข้อมูลในวันที่เลือก', dur:4000 });
+    return;
+  }
+
+  const pms   = filteredDust.map(r=>r.avg);
+  const avgPM = +(pms.reduce((a,b)=>a+b,0)/pms.length).toFixed(1);
+  const maxPM = +Math.max(...pms).toFixed(1);
+  const maxRec= filteredDust.find(r=>+r.avg===maxPM);
+  const over25= filteredDust.filter(r=>r.avg>25).length;
+  const pct25 = Math.round(over25/filteredDust.length*100);
+  const sprayOn= filteredSpray.filter(r=>r.mode!=='OFF');
+  const totalSpraySec = sprayOn.reduce((a,r)=>a+(r.duration||0),0);
+  const sprayCount = {ALL:0,MULTI:0,LOCAL:0};
+  filteredSpray.forEach(r=>{ if(sprayCount[r.mode]!==undefined) sprayCount[r.mode]++; });
+
+  // Temperature & Humidity averages
+  const tempVals = filteredDust.map(r=>r.temp).filter(v=>v!=null);
+  const humVals  = filteredDust.map(r=>r.humidity).filter(v=>v!=null);
+  const avgTemp  = tempVals.length ? +(tempVals.reduce((a,b)=>a+b,0)/tempVals.length).toFixed(1) : (env.temp ?? '--');
+  const avgHum   = humVals.length  ? Math.round(humVals.reduce((a,b)=>a+b,0)/humVals.length) : (env.humidity ?? '--');
+  const minTemp  = tempVals.length ? +Math.min(...tempVals).toFixed(1) : '--';
+  const maxTemp  = tempVals.length ? +Math.max(...tempVals).toFixed(1) : '--';
+  const minHum   = humVals.length  ? Math.min(...humVals) : '--';
+  const maxHum   = humVals.length  ? Math.max(...humVals) : '--';
+
+  const sensorAvgs = SENSORS.map((s,i)=>{
+    const key=`s${i+1}`;
+    const vals=filteredDust.map(r=>r[key]);
+    const avg=vals.length ? +(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '–';
+    return { ...s, avg };
+  });
+
+  const dateLabel = selectedDates.length===1 ? selectedDates[0]
+    : `${selectedDates[0]} ถึง ${selectedDates[selectedDates.length-1]} (${selectedDates.length} วัน)`;
+
+  const sensorBars = sensorAvgs.map(s=>`
+    <div class="sensor-bar">
+      <div class="sb-name">${s.id} · ${s.name}</div>
+      <div class="sb-track"><div class="sb-fill" style="width:${Math.min(+s.avg||0,100)}%;background:${colFn(+s.avg||0)}"></div></div>
+      <div class="sb-val" style="color:${colFn(+s.avg||0)}">${s.avg} µg/m³ · ${lvFn(+s.avg||0)}</div>
+    </div>`).join('');
+
+  const chartSVG = buildPrintChart(filteredDust);
+  const beforeAfterSVG = buildBeforeAfterSVG(filteredDust, filteredSpray);
+
+  const dustRows = [...filteredDust].reverse().slice(0,500).map(r=>`
+    <tr>
+      <td>${r.date}</td><td>${r.time}</td>
+      <td style="color:${colFn(r.s1)};font-weight:600">${r.s1}</td>
+      <td style="color:${colFn(r.s2)};font-weight:600">${r.s2}</td>
+      <td style="color:${colFn(r.s3)};font-weight:600">${r.s3}</td>
+      <td style="color:${colFn(r.s4)};font-weight:600">${r.s4}</td>
+      <td style="color:${colFn(r.avg)};font-weight:700">${r.avg}</td>
+      <td>${r.windDir} ${r.windSpd}m/s</td>
+      <td style="color:#e67e22">${r.temp!=null?r.temp+'°C':'–'}</td>
+      <td style="color:#2980b9">${r.humidity!=null?r.humidity+'%':'–'}</td>
+      <td><span class="badge mode-${r.sprayMode}">${r.sprayMode}</span></td>
+    </tr>`).join('');
+
+  const totalWaterPrint = filteredSpray.reduce((a,r)=>a+(r.waterLiters||0),0).toFixed(1);
+
+  const sprayRows = [...filteredSpray].reverse().slice(0,200).map(r=>`
+    <tr>
+      <td>${r.date}</td><td>${r.time}</td>
+      <td><span class="badge mode-${r.mode}">${r.mode==='HUM-STOP'?'💧STOP':r.mode}</span></td>
+      <td>${r.sourceId}</td>
+      <td style="color:${colFn(r.sourcePm)};font-weight:600">${r.sourcePm} µg/m³</td>
+      <td>${r.zones||'–'}</td>
+      <td>${r.windDir} ${r.windSpd}m/s</td>
+      <td style="color:#2980b9">${r.humidity!=null?r.humidity+'%':'–'}</td>
+      <td>${r.duration!=null?r.duration+'s':'–'}</td>
+      <td style="color:#2980b9;font-weight:700">${r.waterLiters!=null&&r.waterLiters>0?r.waterLiters+' L':'–'}</td>
+    </tr>`).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>รายงานคุณภาพอากาศ — TOWER-A</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Sarabun',sans-serif;font-size:10pt;color:#1a1a2e;background:#fff;}
+.page{width:210mm;min-height:297mm;padding:12mm 16mm;margin:0 auto;}
+@media print{
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .page{padding:10mm 14mm;margin:0;width:100%;}
+  .page-break{page-break-before:always;}
+  .no-break{page-break-inside:avoid;}
+  .screen-only{display:none !important;}
+}
+@media screen{
+  body{background:#d0d0d0;}
+  .page{background:#fff;box-shadow:0 2px 24px rgba(0,0,0,.2);margin:18px auto;}
+  .fab{position:fixed;bottom:22px;right:22px;background:#1a1a2e;color:#fff;border:none;padding:.65rem 1.3rem;border-radius:8px;font-family:'Sarabun',sans-serif;font-size:.85rem;font-weight:700;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);z-index:99;display:flex;align-items:center;gap:.5rem;}
+  .fab:hover{background:#2c3e6e;}
+}
+/* header */
+.rpt-header{border-bottom:3px solid #1a1a2e;padding-bottom:7mm;margin-bottom:6mm;}
+.top-row{display:flex;justify-content:space-between;align-items:flex-start;}
+.logo-row{display:flex;align-items:center;gap:9px;}
+.logo-hex{width:38px;height:38px;background:#1a1a2e;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;color:#f5a623;font-weight:700;font-size:9pt;font-family:'Share Tech Mono',monospace;}
+.rpt-title{font-size:16pt;font-weight:700;color:#1a1a2e;line-height:1.15;}
+.rpt-sub{font-size:8.5pt;color:#555;margin-top:1px;}
+.meta-col{text-align:right;font-size:8pt;color:#555;line-height:1.9;}
+.meta-col b{color:#1a1a2e;}
+.band{margin-top:5mm;background:#1a1a2e;color:#fff;padding:3.5mm 6mm;border-radius:4px;display:flex;justify-content:space-between;align-items:center;}
+.band-lbl{font-size:7.5pt;opacity:.65;}
+.band-val{font-size:9.5pt;font-weight:700;font-family:'Share Tech Mono',monospace;}
+.spill{padding:1px 9px;border-radius:100px;font-size:8pt;font-weight:700;color:#fff;}
+/* section */
+.sec{margin-bottom:7mm;}
+.sec-title{font-size:10pt;font-weight:700;color:#1a1a2e;border-left:4px solid #f5a623;padding-left:6px;margin-bottom:4mm;}
+/* kpi */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-bottom:4mm;}
+.kpi{border:1px solid #dde;border-radius:5px;padding:3mm 4mm;background:#f8f9fc;}
+.kpi-lbl{font-size:7.5pt;color:#666;margin-bottom:.8mm;}
+.kpi-val{font-size:16pt;font-weight:700;font-family:'Share Tech Mono',monospace;line-height:1.1;}
+.kpi-sub{font-size:7pt;color:#888;margin-top:1px;}
+/* sensor bars */
+.sensor-bar{margin-bottom:3mm;}
+.sb-name{font-size:8.5pt;font-weight:600;margin-bottom:.8mm;}
+.sb-track{height:6px;background:#e8e8f0;border-radius:3px;overflow:hidden;margin-bottom:.8mm;}
+.sb-fill{height:100%;border-radius:3px;}
+.sb-val{font-size:8pt;font-weight:600;}
+/* chart box */
+.chart-box{border:1px solid #e0e0ee;border-radius:6px;padding:4mm;background:#fafafe;margin-bottom:4mm;}
+.chart-title{font-size:8.5pt;font-weight:700;color:#1a1a2e;margin-bottom:2.5mm;}
+.chart-note{font-size:7pt;color:#999;margin-top:2mm;}
+/* aqi */
+.aqi-ref{display:flex;gap:2mm;flex-wrap:wrap;margin-top:2mm;}
+.aqi-chip{padding:1px 7px;border-radius:3px;font-size:7pt;font-weight:700;font-family:'Share Tech Mono',monospace;}
+/* spray */
+.spray-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-bottom:4mm;}
+.spray-card{border-radius:5px;padding:3mm 4mm;text-align:center;border:1px solid;}
+.spray-card.all{background:#fef2f2;border-color:#fca5a5;}
+.spray-card.multi{background:#fff7ed;border-color:#fdba74;}
+.spray-card.local{background:#eff6ff;border-color:#93c5fd;}
+.sc-num{font-size:20pt;font-weight:700;font-family:'Share Tech Mono',monospace;}
+.sc-lbl{font-size:7.5pt;color:#555;margin-top:1px;}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:7.5pt;}
+thead tr{background:#1a1a2e;color:#fff;}
+thead th{padding:2mm 2.5mm;text-align:left;font-weight:600;font-size:7pt;}
+tbody tr:nth-child(even){background:#f4f5f9;}
+tbody td{padding:1.8mm 2.5mm;border-bottom:1px solid #eee;}
+.tbl-note{font-size:7pt;color:#888;margin-top:2mm;text-align:right;}
+.badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:7pt;font-weight:700;font-family:'Share Tech Mono',monospace;}
+.mode-ALL{background:#fee2e2;color:#b91c1c;}
+.mode-MULTI{background:#ffedd5;color:#c2410c;}
+.mode-LOCAL{background:#dbeafe;color:#1d4ed8;}
+.mode-OFF{background:#f1f5f9;color:#64748b;}
+/* note box */
+.note-box{background:#f8f9fc;border:1px solid #dde;border-radius:5px;padding:3.5mm 5mm;font-size:8pt;color:#555;line-height:1.7;}
+/* signature */
+.sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:18mm;margin-top:10mm;}
+.sig-line{border-top:1px solid #333;padding-top:2mm;text-align:center;font-size:8pt;color:#333;}
+.sig-role{font-size:7pt;color:#888;}
+/* footer */
+.rpt-footer{border-top:1px solid #dde;padding-top:3mm;margin-top:5mm;display:flex;justify-content:space-between;font-size:7pt;color:#aaa;}
+</style>
+</head>
+<body>
+<button class="fab screen-only" onclick="window.print()">🖨️ พิมพ์รายงาน</button>
+
+<!-- ══════ PAGE 1 — สรุปภาพรวม ══════ -->
+<div class="page">
+  <div class="rpt-header">
+    <div class="top-row">
+      <div class="logo-row">
+        <div class="logo-hex">ST</div>
+        <div>
+          <div class="rpt-title">รายงานคุณภาพอากาศไซต์งานก่อสร้าง</div>
+          <div class="rpt-sub">Digital Twin Monitoring System · SITE TWIN v3</div>
+        </div>
+      </div>
+      <div class="meta-col">
+        <div><b>โครงการ:</b> TOWER-A</div>
+        <div><b>ที่ตั้ง:</b> บ้านร่วมทางฝัน 6 ถ.บรมราชชนนี ตลิ่งชัน กทม. 10170</div>
+        <div><b>พิกัด:</b> 13.7889°N, 100.4531°E</div>
+        <div><b>วันที่พิมพ์:</b> ${new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'})}</div>
+        <div><b>เวลา:</b> ${new Date().toLocaleTimeString('th-TH')}</div>
+      </div>
+    </div>
+    <div class="band">
+      <div><div class="band-lbl">ช่วงข้อมูลที่เลือก</div><div class="band-val">${dateLabel}</div></div>
+      <div><div class="band-lbl">จำนวนบันทึก</div><div class="band-val">ฝุ่น ${filteredDust.length} · พ่นน้ำ ${filteredSpray.length}</div></div>
+      <div><div class="band-lbl">สถานะเฉลี่ย</div><span class="spill" style="background:${colFn(avgPM)}">${lvFn(avgPM)} · ${avgPM} µg/m³</span></div>
+      <div><div class="band-lbl">น้ำรวม</div><div class="band-val" style="color:#38b6e8">${totalWaterPrint} ลิตร</div></div>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="sec no-break">
+    <div class="sec-title">1. ตัวชี้วัดหลัก (KPI)</div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-lbl">PM2.5 เฉลี่ย</div>
+        <div class="kpi-val" style="color:${colFn(avgPM)}">${avgPM}</div>
+        <div class="kpi-sub">µg/m³ · ${lvFn(avgPM)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">PM2.5 สูงสุด</div>
+        <div class="kpi-val" style="color:${colFn(maxPM)}">${maxPM}</div>
+        <div class="kpi-sub">µg/m³ · ${maxRec?maxRec.time:'–'}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">เกินมาตรฐาน&nbsp;&gt;25</div>
+        <div class="kpi-val" style="color:${pct25>50?'#c0392b':'#e67e22'}">${pct25}%</div>
+        <div class="kpi-sub">${over25} / ${filteredDust.length} รายการ</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">เวลาพ่นน้ำรวม</div>
+        <div class="kpi-val" style="color:#2980b9">${Math.round(totalSpraySec/60)}</div>
+        <div class="kpi-sub">นาที · ${sprayOn.length} ครั้ง</div>
+      </div>
+    </div>
+    <!-- Temp & Humidity KPI row -->
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:3mm;">
+      <div class="kpi" style="background:#fff8f0;border-color:#fcd9a0;">
+        <div class="kpi-lbl">อุณหภูมิเฉลี่ย</div>
+        <div class="kpi-val" style="color:#e67e22;font-size:14pt;">${avgTemp}</div>
+        <div class="kpi-sub">°C · ต่ำ ${minTemp} / สูง ${maxTemp}</div>
+      </div>
+      <div class="kpi" style="background:#f0f8ff;border-color:#93c5fd;">
+        <div class="kpi-lbl">ความชื้นเฉลี่ย</div>
+        <div class="kpi-val" style="color:#2980b9;font-size:14pt;">${avgHum}</div>
+        <div class="kpi-sub">% · ต่ำ ${minHum} / สูง ${maxHum}</div>
+      </div>
+      <div class="kpi" style="background:#f0fdf4;border-color:#86efac;">
+        <div class="kpi-lbl">สภาพอากาศ</div>
+        <div class="kpi-val" style="color:#16a34a;font-size:11pt;">${avgTemp!='--'?(avgTemp>35?'☀️ ร้อน':avgTemp>30?'🌤 อบอุ่น':'🌥 ปานกลาง'):'–'}</div>
+        <div class="kpi-sub">${avgHum!='--'?(avgHum>75?'ชื้นสูง':avgHum>55?'ชื้นปานกลาง':'ค่อนข้างแห้ง'):'–'}</div>
+      </div>
+      <div class="kpi" style="background:#fdf4ff;border-color:#d8b4fe;">
+        <div class="kpi-lbl">ดัชนีความร้อน (HI)</div>
+        <div class="kpi-val" style="color:#7c3aed;font-size:14pt;">${(avgTemp!='--'&&avgHum!='--')?+(avgTemp+0.33*(avgHum/100*6.1078*Math.exp(17.27*avgTemp/(avgTemp+237.3)))-0.7*1+Math.random()*0).toFixed(1):'--'}</div>
+        <div class="kpi-sub">°C (เชิงสรีรวิทยา)</div>
+      </div>
+    </div>
+    ${sensorBars}
+    <div class="aqi-ref" style="margin-top:3mm;">
+      <span style="font-size:8pt;color:#888;margin-right:1mm;">มาตรฐาน AQI:</span>
+      <span class="aqi-chip" style="background:#d5f5e3;color:#1e8449">≤12 ดี</span>
+      <span class="aqi-chip" style="background:#fef9e7;color:#b7950b">12–25 ปานกลาง</span>
+      <span class="aqi-chip" style="background:#fef0e6;color:#ca6f1e">25–35 เริ่มมีผล</span>
+      <span class="aqi-chip" style="background:#fdedec;color:#cb4335">35–75 อันตราย</span>
+      <span class="aqi-chip" style="background:#f9ebea;color:#922b21">&gt;75 วิกฤต</span>
+    </div>
+  </div>
+
+  <!-- Chart page 1 -->
+  <div class="sec no-break" style="margin-top:5mm;">
+    <div class="sec-title">2. กราฟค่าฝุ่น PM2.5 รายเวลา</div>
+    <div class="chart-box">
+      <div class="chart-title">PM2.5 (µg/m³) — เซนเซอร์ทั้ง 4 จุด + ค่าเฉลี่ยรวม</div>
+      ${chartSVG}
+      <div class="chart-note">เส้นสีส้มหนา = ค่าเฉลี่ยรวม · เส้นประ = รายเซนเซอร์ · เส้นแดงจาง = เกณฑ์ 35 µg/m³ · เส้นเหลืองจาง = เกณฑ์ 25 µg/m³ · แสดง ${Math.min(filteredDust.length,120)} จุดตัวอย่าง</div>
+    </div>
+  </div>
+
+  <!-- Spray summary -->
+  <div class="sec no-break">
+    <div class="sec-title">3. สรุประบบพ่นน้ำ</div>
+    <div class="spray-sum">
+      <div class="spray-card all"><div class="sc-num" style="color:#b91c1c">${sprayCount.ALL}</div><div class="sc-lbl"><b>โหมด ALL</b><br>PM &gt; 75</div></div>
+      <div class="spray-card multi"><div class="sc-num" style="color:#c2410c">${sprayCount.MULTI}</div><div class="sc-lbl"><b>โหมด MULTI</b><br>PM &gt; 50</div></div>
+      <div class="spray-card local"><div class="sc-num" style="color:#1d4ed8">${sprayCount.LOCAL}</div><div class="sc-lbl"><b>โหมด LOCAL</b><br>PM &gt; Threshold</div></div>
+    </div>
+  </div>
+
+  <!-- Before vs After -->
+  <div class="sec no-break">
+    <div class="sec-title">4. Before vs After — ประสิทธิผลระบบพ่นน้ำ</div>
+    ${beforeAfterSVG}
+  </div>
+
+  <div class="sig-grid no-break">
+    <div><div class="sig-line">ลงชื่อ ............................................</div><div class="sig-role">ผู้รับผิดชอบไซต์งาน / Site Manager</div></div>
+    <div><div class="sig-line">ลงชื่อ ............................................</div><div class="sig-role">เจ้าหน้าที่สิ่งแวดล้อม / Environmental Officer</div></div>
+  </div>
+  <div class="rpt-footer"><span>SITE TWIN v3 · TOWER-A ตลิ่งชัน กทม.</span><span>หน้า 1 / 3 · Temp/Humidity + Timeline Overlay Added · พิมพ์ ${new Date().toLocaleString('th-TH')}</span></div>
+</div>
+
+<!-- ══════ PAGE 2 — ประวัติฝุ่น ══════ -->
+<div class="page page-break">
+  <div class="rpt-header" style="padding-bottom:4mm;margin-bottom:5mm;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><div class="rpt-title" style="font-size:13pt;">ประวัติค่าฝุ่น PM2.5 รายละเอียด</div><div class="rpt-sub">${dateLabel}</div></div>
+      <div class="meta-col">TOWER-A · ตลิ่งชัน กทม.</div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>วันที่</th><th>เวลา</th><th>S-NW</th><th>S-NE</th><th>S-SE</th><th>S-SW</th><th>เฉลี่ย</th><th>ทิศลม</th><th>อุณหภูมิ</th><th>ความชื้น</th><th>โหมดพ่น</th></tr></thead>
+    <tbody>${dustRows}</tbody>
+  </table>
+  <div class="tbl-note">แสดง ${Math.min(filteredDust.length,500)} / ${filteredDust.length} รายการ · หน่วย µg/m³</div>
+  <div class="rpt-footer"><span>SITE TWIN v3 · ประวัติฝุ่น PM2.5</span><span>หน้า 2 / 3 · พิมพ์ ${new Date().toLocaleString('th-TH')}</span></div>
+</div>
+
+<!-- ══════ PAGE 3 — ประวัติพ่นน้ำ ══════ -->
+<div class="page page-break">
+  <div class="rpt-header" style="padding-bottom:4mm;margin-bottom:5mm;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><div class="rpt-title" style="font-size:13pt;">ประวัติการใช้งานระบบพ่นน้ำ</div><div class="rpt-sub">${dateLabel}</div></div>
+      <div class="meta-col">TOWER-A · ตลิ่งชัน กทม.</div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>วันที่</th><th>เวลา</th><th>โหมด</th><th>เซนเซอร์</th><th>ค่า PM</th><th>โซน</th><th>ทิศลม</th><th>ความชื้น</th><th>ระยะเวลา</th><th>น้ำที่ใช้</th></tr></thead>
+    <tbody>${sprayRows}</tbody>
+  </table>
+  <div class="tbl-note">แสดง ${Math.min(filteredSpray.length,200)} / ${filteredSpray.length} รายการ</div>
+  <div class="note-box" style="margin-top:5mm;">
+    <b style="color:#1a1a2e;">หมายเหตุโหมดพ่นน้ำ:</b>&nbsp;
+    <span class="badge mode-ALL">ALL</span> PM &gt; 75 เปิดทุกหัว &nbsp;·&nbsp;
+    <span class="badge mode-MULTI">MULTI</span> PM &gt; 50 พ่นตามลม &nbsp;·&nbsp;
+    <span class="badge mode-LOCAL">LOCAL</span> PM &gt; threshold พ่นเฉพาะจุด
+  </div>
+  <div class="sig-grid no-break" style="margin-top:8mm;">
+    <div><div class="sig-line">ลงชื่อ ............................................</div><div class="sig-role">ผู้รับผิดชอบไซต์งาน / Site Manager</div></div>
+    <div><div class="sig-line">ลงชื่อ ............................................</div><div class="sig-role">เจ้าหน้าที่สิ่งแวดล้อม / Environmental Officer</div></div>
+  </div>
+  <div class="rpt-footer"><span>SITE TWIN v3 · ประวัติระบบพ่นน้ำ</span><span>หน้า 3 / 3 · พิมพ์ ${new Date().toLocaleString('th-TH')}</span></div>
+</div>
+
+</body></html>`;
+
+  const w = window.open('','_blank');
+  if (!w) { alert('กรุณาอนุญาต Pop-up สำหรับหน้านี้ แล้วลองใหม่'); return; }
+  w.document.write(html);
+  w.document.close();
+  w.onload = () => { /* ready to print */ };
+}
+
+
+// ── close modal on backdrop click ──
+document.getElementById('reportModal').addEventListener('click',function(e){
+  if(e.target===this) closeReport();
+});
+
+
+
+setInterval(()=>{
+  SENSORS.forEach(s=>{ s.pm=Math.max(.5, s.pm+(Math.random()-.5)*2); });
+  // only drift wind when using simulated data
+  if (windSource === 'simulated') {
+    wind.angle=(wind.angle+(Math.random()-.5)*6+360)%360;
+    wind.speed=Math.max(.5, wind.speed+(Math.random()-.5)*.4);
+    wind.gust=wind.speed+Math.random()*2.5;
+  }
+  runAuto();
+  logDustTick();         // ← บันทึกประวัติฝุ่น + sprinkler ทุก tick
+  renderSensors();
+  updateRight();
+  updateWindUI();
+  checkAlerts();
+}, 3000);
+
+// re-fetch live wind every 5 minutes
+setInterval(fetchLiveWind, 5 * 60 * 1000);
+// re-fetch temperature & humidity every 5 minutes
+setInterval(fetchLiveEnv, 5 * 60 * 1000);
+
+// ════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════
+renderSensors();
+renderSprinklers();
+updateRight();
+updateWindUI();
+draw();
+
+// ── fetch real wind immediately on load
+fetchLiveWind();
+// ── fetch temperature & humidity
+fetchLiveEnv();
+
+setTimeout(()=>{
+  notify({ type:'info', ico:'📡', title:'SITE TWIN พร้อมใช้งาน',
+    msg:'เชื่อมต่อสำเร็จ · เซนเซอร์ 4 จุด · หัวพ่น 12 หัว · Live data อัปเดตทุก 3 วินาที', dur:5000 });
+}, 800);
+</script>
+</body>
+</html>
